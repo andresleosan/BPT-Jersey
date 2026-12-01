@@ -12,6 +12,7 @@ import {
 } from "../../../lib/billing-client";
 import { paymentMethodLabels } from "@bpt-jersey/domain/payments";
 import { InvoiceCheckout } from "../../../components/payments/invoice-checkout";
+import { getBillingPaymentReturn } from "../../../lib/login-flow";
 
 import "./billing.css";
 
@@ -47,21 +48,26 @@ function statusLabel(status: InvoiceView["invoice"]["status"]): string {
   }
 }
 
-function BillingContent() {
+function BillingContent({ returnInvoice }: { returnInvoice: string | null }) {
   const [account, setAccount] = useState<FinancialAccount>();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [payingInvoice, setPayingInvoice] = useState<string | null>(null);
+  const [payingInvoice, setPayingInvoice] = useState<string | null>();
+  const openedInvoice = payingInvoice === undefined ? returnInvoice : payingInvoice;
+
+  const refreshLedger = useCallback(async () => {
+    setAccount(await listFinancialAccount());
+  }, []);
 
   const load = useCallback(async () => {
     setState("loading");
     try {
-      setAccount(await listFinancialAccount());
+      await refreshLedger();
       setState("ready");
     } catch {
       setAccount(undefined);
       setState("error");
     }
-  }, []);
+  }, [refreshLedger]);
 
   useEffect(() => {
     void load();
@@ -162,29 +168,40 @@ function BillingContent() {
                   ) : (
                     <p className="client-payment-empty">No payment has been recorded.</p>
                   )}
-                  {view.balanceMinor > 0 && view.invoice.status !== "void" ? (
+                  {(view.balanceMinor > 0 && view.invoice.status !== "void") ||
+                  openedInvoice === view.invoice.invoiceId ||
+                  returnInvoice === view.invoice.invoiceId ? (
                     <>
                       <button
                         className="button button-primary client-invoice-pay"
                         type="button"
-                        aria-expanded={payingInvoice === view.invoice.invoiceId}
+                        aria-expanded={openedInvoice === view.invoice.invoiceId}
                         aria-controls={`checkout-${view.invoice.invoiceId}`}
                         onClick={() =>
-                          setPayingInvoice((current) =>
-                            current === view.invoice.invoiceId ? null : view.invoice.invoiceId,
+                          setPayingInvoice(
+                            openedInvoice === view.invoice.invoiceId
+                              ? null
+                              : view.invoice.invoiceId,
                           )
                         }
                       >
-                        {payingInvoice === view.invoice.invoiceId
+                        {openedInvoice === view.invoice.invoiceId
                           ? "Close payment options"
-                          : "Pay invoice"}
+                          : view.balanceMinor > 0 && view.invoice.status !== "void"
+                            ? "Pay invoice"
+                            : "View payment status"}
                       </button>
-                      {payingInvoice === view.invoice.invoiceId ? (
+                      {openedInvoice === view.invoice.invoiceId ? (
                         <div id={`checkout-${view.invoice.invoiceId}`}>
                           <InvoiceCheckout
                             view={view}
                             instructions={account.paymentInstructions}
                             onRefresh={() => void load()}
+                            onConfirmed={refreshLedger}
+                            checkOnReturn={
+                              payingInvoice === undefined &&
+                              returnInvoice === view.invoice.invoiceId
+                            }
                           />
                         </div>
                       ) : null}
@@ -201,10 +218,18 @@ function BillingContent() {
 }
 
 export default function ClientBillingPage() {
+  const [paymentReturn, setPaymentReturn] = useState<ReturnType<typeof getBillingPaymentReturn>>();
+  useEffect(() => {
+    setPaymentReturn(getBillingPaymentReturn(new URLSearchParams(window.location.search)));
+  }, []);
+
   return (
     <ClientAuthProvider>
-      <ClientAuthGate allow={["guardian", "adultStudent"]} returnPath="/account/billing">
-        <BillingContent />
+      <ClientAuthGate
+        allow={["guardian", "adultStudent"]}
+        returnPath={paymentReturn?.path ?? "/account/billing"}
+      >
+        <BillingContent returnInvoice={paymentReturn?.invoiceId ?? null} />
       </ClientAuthGate>
     </ClientAuthProvider>
   );

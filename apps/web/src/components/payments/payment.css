@@ -254,6 +254,10 @@ button.bpt-payment-choice {
 .bpt-checkout-actions .button {
   white-space: nowrap;
 }
+.bpt-checkout-actions .bpt-checkout-action-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
 .bpt-checkout-error {
   color: #721626;
   border: 1px solid #8d1c2f;

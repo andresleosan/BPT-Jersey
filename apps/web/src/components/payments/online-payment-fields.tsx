@@ -21,19 +21,25 @@ const initialBilling: BillingDetails = {
 };
 const providerPending =
   "The payment provider is not connected yet. No payment has been taken. Please use bank transfer to pay today.";
+const wallets = ["apple_pay", "google_pay"] as const;
+type PaymentWallet = (typeof wallets)[number];
 
 export type OnlinePaymentSubmission =
-  | { method: "card"; billing: BillingDetails }
-  | { method: "apple_pay" | "google_pay" };
+  { method: "card"; billing: BillingDetails } | { method: PaymentWallet };
 
 function WalletPaymentFields({
   onPay,
   disabled,
+  walletMethods,
+  submitNotice,
 }: {
   onPay: ((payment: OnlinePaymentSubmission) => Promise<string>) | undefined;
   disabled: boolean;
+  walletMethods: readonly PaymentWallet[];
+  submitNotice: string | undefined;
 }) {
-  const [wallet, setWallet] = useState<"apple_pay" | "google_pay" | null>(null);
+  const noticeId = useId();
+  const [wallet, setWallet] = useState<PaymentWallet | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -43,7 +49,8 @@ function WalletPaymentFields({
     setError("");
     setMessage("");
     if (!wallet) {
-      setError("Choose Apple Pay or Google Pay to continue.");
+      const names = walletMethods.map((method) => paymentMethodLabels[method]).join(" or ");
+      setError(`Choose ${names} to continue.`);
       return;
     }
     inFlight.current = true;
@@ -64,7 +71,7 @@ function WalletPaymentFields({
       <fieldset disabled={busy || disabled}>
         <legend>Choose your digital wallet</legend>
         <div className="bpt-payment-method-grid">
-          {(["apple_pay", "google_pay"] as const).map((method) => (
+          {walletMethods.map((method) => (
             <button
               key={method}
               className="bpt-payment-choice bpt-wallet-choice"
@@ -84,10 +91,14 @@ function WalletPaymentFields({
         </div>
       </fieldset>
       {error ? (
-        <p className="bpt-checkout-error" role="alert">{error}</p>
+        <p className="bpt-checkout-error" role="alert">
+          {error}
+        </p>
       ) : null}
       {message ? (
-        <p className="bpt-payment-notice" role="status">{message}</p>
+        <p className="bpt-payment-notice" role="status">
+          {message}
+        </p>
       ) : null}
       <div className="bpt-checkout-actions">
         <button
@@ -95,27 +106,39 @@ function WalletPaymentFields({
           type="button"
           disabled={busy || disabled}
           onClick={() => void next()}
+          aria-describedby={submitNotice ? noticeId : undefined}
         >
           {busy ? "Opening payment..." : "Next"}
         </button>
+        {submitNotice ? (
+          <p id={noticeId} className="bpt-checkout-help bpt-checkout-action-notice">
+            {submitNotice}
+          </p>
+        ) : null}
       </div>
     </div>
   );
 }
 
-/** Shared fields also work inside registration/shop forms without introducing nested forms.
- * Raw card inputs are uncontrolled, unnamed and cleared before the async hand-off. A provider
- * SDK must own/replace them for real payment collection; onPay never receives raw card data. */
+/** Shared fields also work inside registration/shop forms without introducing nested forms. */
 type OnlinePaymentFieldsProps = {
   method: OnlineCheckoutMethod;
   amountMinor: number;
   onPay?: (payment: OnlinePaymentSubmission) => Promise<string>;
   disabled?: boolean;
+  hostedCard?: boolean;
+  walletMethods?: readonly PaymentWallet[];
+  submitNotice?: string | undefined;
 };
 
 export function OnlinePaymentFields(props: OnlinePaymentFieldsProps) {
   return props.method === "wallet" ? (
-    <WalletPaymentFields onPay={props.onPay} disabled={props.disabled ?? false} />
+    <WalletPaymentFields
+      onPay={props.onPay}
+      disabled={props.disabled ?? false}
+      walletMethods={props.walletMethods ?? wallets}
+      submitNotice={props.submitNotice}
+    />
   ) : (
     <CardPaymentFields {...props} />
   );
@@ -125,8 +148,11 @@ function CardPaymentFields({
   amountMinor,
   onPay,
   disabled = false,
+  hostedCard = false,
+  submitNotice,
 }: OnlinePaymentFieldsProps) {
   const id = useId();
+  const noticeId = `${id}-submit-notice`;
   const root = useRef<HTMLDivElement>(null);
   const cardNumber = useRef<HTMLInputElement>(null);
   const cardExpiry = useRef<HTMLInputElement>(null);
@@ -193,7 +219,7 @@ function CardPaymentFields({
       "input, select",
     );
     if (inputs) for (const input of inputs) if (!input.reportValidity()) return;
-    if (!validateCard()) return;
+    if (!hostedCard && !validateCard()) return;
     const parsed = billingDetailsSchema.safeParse(billing);
     if (!parsed.success) {
       setError("Check your name, email and full billing address.");
@@ -202,7 +228,7 @@ function CardPaymentFields({
     inFlight.current = true;
     setBusy(true);
     // Card values never enter React state, a callable, persistence, logs or the callback payload.
-    clearCardFields();
+    if (!hostedCard) clearCardFields();
     try {
       setMessage(onPay ? await onPay({ method: "card", billing: parsed.data }) : providerPending);
     } catch (cause) {
@@ -275,13 +301,7 @@ function CardPaymentFields({
       <fieldset disabled={busy || disabled}>
         <legend>Billing details</legend>
         <div className="bpt-billing-fields">
-          {field(
-            "name",
-            "Name as it appears on your card",
-            "cc-name",
-            false,
-            true,
-          )}
+          {field("name", "Name as it appears on your card", "cc-name", false, true)}
           {field("email", "Email for your invoice", "email", false, true)}
           {field("line1", "Address", "address-line1", false, true)}
           {field("line2", "Apartment, suite or building", "address-line2", true, true)}
@@ -313,6 +333,9 @@ function CardPaymentFields({
           </label>
         </div>
       </fieldset>
+      {hostedCard ? (
+        <p className="bpt-checkout-help">Enter your card details on the secure payment page.</p>
+      ) : (
         <fieldset disabled={busy || disabled} aria-describedby={`${id}-card-help`}>
           <legend>Card details</legend>
           <div className="bpt-card-fields">
@@ -368,6 +391,7 @@ function CardPaymentFields({
             handled by the payment provider.
           </p>
         </fieldset>
+      )}
       {error ? (
         <p className="bpt-checkout-error" role="alert">
           {error}
@@ -384,9 +408,15 @@ function CardPaymentFields({
           type="button"
           disabled={busy || disabled}
           onClick={() => void pay()}
+          aria-describedby={submitNotice ? noticeId : undefined}
         >
           {busy ? "Opening payment..." : `Pay ${amount}`}
         </button>
+        {submitNotice ? (
+          <p id={noticeId} className="bpt-checkout-help bpt-checkout-action-notice">
+            {submitNotice}
+          </p>
+        ) : null}
       </div>
     </div>
   );

@@ -36,6 +36,24 @@ describe("login-flow", () => {
     expect(memberDestination()).toBe("/account");
   });
 
+  it("preserves only a valid invoice hint on the local billing return path", () => {
+    const returnPath = "/account/billing?payment=return&invoice=invoice%3A1";
+    expect(
+      sanitizeReturnPath(
+        "/account/billing?invoice=invoice%3A1&status=paid&next=https://outside.example&payment=return",
+      ),
+    ).toBe(returnPath);
+    expect(requireClientSession(returnPath).loginPath).toBe(
+      `/login?returnTo=${encodeURIComponent(returnPath)}`,
+    );
+    expect(
+      sanitizeReturnPath("/account/billing?payment=return&invoice=%2F%2Foutside.example"),
+    ).toBeUndefined();
+    expect(
+      sanitizeReturnPath("/account/billing?payment=return&invoice=invoice-1&invoice=invoice-2"),
+    ).toBeUndefined();
+  });
+
   it("accepts only plain internal paths under the two staff surfaces", () => {
     expect(sanitizeStaffReturnPath("/admin")).toBe("/admin");
     expect(sanitizeStaffReturnPath("/admin/members/search")).toBe("/admin/members/search");

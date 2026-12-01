@@ -692,6 +692,19 @@ export function createFinanceStore(dependencies: FinanceStoreDependencies): Fina
   const generateInvoiceId = dependencies.generateInvoiceId ?? randomUUID;
   const generateAuditId = dependencies.generateAuditId ?? randomUUID;
 
+  async function assertNoActiveCheckout(
+    transaction: FinanceTransaction,
+    invoice: InvoiceRecord,
+  ): Promise<void> {
+    // Keep the quote fixed until CityPay confirms that the hosted link can no longer charge.
+    const lockRef = dependencies.firestore.doc(
+      `academies/${pathSegment(invoice.academyId, "academy")}/paymentInvoiceLocks/${pathSegment(invoice.invoiceId, "invoice")}`,
+    );
+    if (documentSnapshot(await transaction.get(lockRef)).exists) {
+      throw new FinanceStoreError("conflict", "An online payment is in progress for this invoice");
+    }
+  }
+
   async function sourceRecords(
     transaction: FinanceTransaction,
     input: { academyId: string; familyId: string; membershipId: string | null },
@@ -936,6 +949,7 @@ export function createFinanceStore(dependencies: FinanceStoreDependencies): Fina
         }
         return existingByReference;
       }
+      if (!("providerReference" in input)) await assertNoActiveCheckout(transaction, invoice);
       const payments = await paymentsFor(transaction, input.academyId, invoice);
       if (invoice.status === "void" || invoice.status === "paid") {
         throw new FinanceStoreError("precondition", "Invoice cannot receive a payment");
@@ -1131,6 +1145,8 @@ export function createFinanceStore(dependencies: FinanceStoreDependencies): Fina
       if (Object.keys(previousValues).length === 0) {
         throw new FinanceStoreError("invalid", "The edit changes nothing");
       }
+      if (previousValues.amountMinor !== undefined)
+        await assertNoActiveCheckout(transaction, invoice);
       if (previousValues.manualReference !== undefined) {
         const holder = await paymentByReference(transaction, academy, requested.manualReference!);
         if (holder !== undefined && holder.paymentId !== payment.paymentId) {
@@ -1302,6 +1318,7 @@ export function createFinanceStore(dependencies: FinanceStoreDependencies): Fina
           "Only membership and adjustment payments can be voided here.",
         );
       }
+      await assertNoActiveCheckout(transaction, invoice);
       const remaining = (await paymentsFor(transaction, academy, invoice)).filter(
         (candidate) => candidate.paymentId !== payment.paymentId,
       );
@@ -1390,6 +1407,7 @@ export function createFinanceStore(dependencies: FinanceStoreDependencies): Fina
       if (invoice.status !== "open" || payments.length > 0) {
         throw new FinanceStoreError("precondition", "Invoice cannot be voided");
       }
+      await assertNoActiveCheckout(transaction, invoice);
       const voided: InvoiceRecord = {
         ...invoice,
         status: "void",

@@ -1,11 +1,16 @@
 export type LoginAudience = "member" | "staff";
 
+const billingPath = "/account/billing";
+type BillingPaymentReturnPath = `${typeof billingPath}?payment=return&invoice=${string}`;
+const invoiceIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+
 export type MemberDestination =
   | "/account"
   | "/account/profile"
   | "/account/guardian-profile"
   | "/account/family"
   | "/account/billing"
+  | BillingPaymentReturnPath
   | "/account/membership"
   | "/account/waiver"
   | "/account/progress"
@@ -62,7 +67,29 @@ const retiredMemberDestinations: ReadonlyMap<string, MemberDestination> = new Ma
   ["/account/classes", "/account"],
 ]);
 
+export function getBillingPaymentReturn(
+  query: URLSearchParams,
+): { invoiceId: string; path: BillingPaymentReturnPath } | undefined {
+  const payments = query.getAll("payment");
+  const invoices = query.getAll("invoice");
+  const invoiceId = invoices[0];
+  if (
+    payments.length !== 1 ||
+    payments[0] !== "return" ||
+    invoices.length !== 1 ||
+    !invoiceId ||
+    !invoiceIdPattern.test(invoiceId)
+  )
+    return undefined;
+  return {
+    invoiceId,
+    path: `${billingPath}?payment=return&invoice=${encodeURIComponent(invoiceId)}`,
+  };
+}
+
 export function sanitizeReturnPath(value: string | null): MemberDestination | undefined {
+  if (value?.startsWith(`${billingPath}?`))
+    return getBillingPaymentReturn(new URLSearchParams(value.slice(billingPath.length)))?.path;
   const retired = value ? retiredMemberDestinations.get(value) : undefined;
   if (retired) return retired;
   if (!value || !memberDestinations.has(value as MemberDestination)) {

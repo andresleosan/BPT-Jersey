@@ -122,14 +122,17 @@ async function savedPayerBilling(
   const ownsProfile = user?.academyId === invoice.academyId && user?.userId === payerUid;
   // Reuse an existing billing snapshot for this invoice, without reading restricted student data.
   const history = await tx.get(
-    db.collection(`${base}/onlineCheckouts`)
+    db
+      .collection(`${base}/onlineCheckouts`)
       .where("invoiceId", "==", invoice.invoiceId)
       .orderBy("createdAt", "desc")
       .limit(1),
   );
   const previous = checkoutRecordSchema.safeParse(history.docs[0]?.data());
   const saved =
-    previous.success && previous.data.academyId === invoice.academyId && previous.data.invoiceId === invoice.invoiceId
+    previous.success &&
+    previous.data.academyId === invoice.academyId &&
+    previous.data.invoiceId === invoice.invoiceId
       ? previous.data.billing
       : { name: "", email: "", line1: "", line2: "", city: "", postalCode: "", countryCode: "" };
   const name = savedBillingDetailsSchema.shape.name.safeParse(ownsProfile ? user?.displayName : "");
@@ -173,6 +176,8 @@ export async function prepareOnlineCheckout(
         );
       return { record, created: false };
     }
+    if (provider.acceptsNewCheckouts === false)
+      throw new HttpsError("failed-precondition", "Online checkout is temporarily paused.");
     const balance = await invoiceBalance(db, tx, invoice);
     if (invoice.status === "void" || invoice.status === "paid" || balance <= 0)
       throw new HttpsError(
@@ -220,12 +225,14 @@ export async function prepareOnlineCheckout(
   });
   if (
     !configured ||
-    (!claimed.created && claimed.record.status !== "preparing") ||
+    provider.acceptsNewCheckouts === false ||
+    (!claimed.created &&
+      (claimed.record.status !== "preparing" || provider.safeCheckoutRetry === false)) ||
     claimed.record.provider !== provider.name
   )
     return claimed.record;
   try {
-    // The adapter must send checkoutId as the provider's idempotency key.
+    // A provider without idempotent creation can only create the original claimed session.
     const session = await provider.createCheckout(
       claimed.record,
       "https://www.bptjersey.com/account/billing",
@@ -241,10 +248,25 @@ export async function prepareOnlineCheckout(
     const result = await db.runTransaction(async (tx) => {
       const latest = checkoutRecordSchema.parse((await tx.get(ref)).data());
       // A webhook may have completed while checkout creation was returning.
-      if (latest.status !== "preparing") return latest;
+      if (latest.status !== "preparing") {
+        if (
+          session.providerToken !== undefined &&
+          latest.providerToken === undefined &&
+          latest.providerCheckoutId === session.providerCheckoutId
+        ) {
+          const next = checkoutRecordSchema.parse({
+            ...latest,
+            providerToken: session.providerToken,
+          });
+          tx.set(ref, next);
+          return next;
+        }
+        return latest;
+      }
       const next = checkoutRecordSchema.parse({
         ...latest,
         providerCheckoutId: session.providerCheckoutId,
+        ...(session.providerToken === undefined ? {} : { providerToken: session.providerToken }),
         checkoutUrl: url.href,
         status: "requires_action",
         updatedAt: new Date().toISOString(),
@@ -290,6 +312,95 @@ export async function listOnlineCheckouts(db: Firestore, actor: UserActorContext
   });
 }
 
+export async function refreshOnlineCheckout(
+  db: Firestore,
+  actor: UserActorContext,
+  raw: unknown,
+  provider: OnlinePaymentProvider,
+  finance: FinanceStore,
+): Promise<{ checkout: CheckoutRecord | null }> {
+  const parsed = z.strictObject({ invoiceId: idSchema }).safeParse(raw);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Invalid payment status request.");
+  const { invoiceId } = parsed.data;
+  const base = root(actor);
+  const collection = db.collection(`${base}/onlineCheckouts`);
+  const lockRef = db.doc(`${base}/paymentInvoiceLocks/${invoiceId}`);
+  const checkout = await db.runTransaction(async (tx) => {
+    await authorisedInvoice(db, tx, actor, invoiceId);
+    const lock = await tx.get(lockRef);
+    const snapshot = lock.exists
+      ? await tx.get(collection.doc(idSchema.parse(lock.get("checkoutId"))))
+      : (
+          await tx.get(
+            collection.where("invoiceId", "==", invoiceId).orderBy("createdAt", "desc").limit(1),
+          )
+        ).docs[0];
+    if (!snapshot) return null;
+    const record = checkoutRecordSchema.safeParse(snapshot.data());
+    if (
+      !record.success ||
+      record.data.checkoutId !== snapshot.id ||
+      record.data.invoiceId !== invoiceId ||
+      record.data.academyId !== actor.academyId
+    )
+      throw new HttpsError("failed-precondition", "This checkout needs office review.");
+    return record.data;
+  });
+  if (
+    !checkout ||
+    !provider.inspectCheckout ||
+    checkout.provider !== provider.name ||
+    ["succeeded", "cancelled", "unconfigured"].includes(checkout.status)
+  )
+    return { checkout };
+
+  const ref = collection.doc(checkout.checkoutId);
+  let inspection;
+  try {
+    inspection = await provider.inspectCheckout(checkout);
+  } catch {
+    throw new HttpsError("unavailable", "Payment status is temporarily unavailable.");
+  }
+  if (inspection.status === "succeeded") {
+    const { event } = inspection;
+    if (
+      event.academyId !== checkout.academyId ||
+      event.checkoutId !== checkout.checkoutId ||
+      event.status !== "succeeded"
+    )
+      throw new HttpsError("failed-precondition", "This checkout needs office review.");
+    await settleOnlinePayment(db, finance, provider, event);
+  }
+  if (inspection.status !== "cancelled" && inspection.status !== "expired") {
+    return { checkout: checkoutRecordSchema.parse((await ref.get()).data()) };
+  }
+
+  return db.runTransaction(async (tx) => {
+    const latest = checkoutRecordSchema.parse((await tx.get(ref)).data());
+    const lock = await tx.get(lockRef);
+    if (
+      lock.get("checkoutId") !== latest.checkoutId ||
+      latest.status !== checkout.status ||
+      latest.providerCheckoutId !== checkout.providerCheckoutId ||
+      latest.providerToken !== checkout.providerToken ||
+      ["processing", "succeeded"].includes(latest.status) ||
+      latest.failureCode === "settlement_requires_review"
+    )
+      return { checkout: latest };
+
+    const next: CheckoutRecord = {
+      ...latest,
+      status: "cancelled",
+      checkoutUrl: null,
+      failureCode: inspection.status === "expired" ? "provider_checkout_expired" : null,
+      updatedAt: new Date().toISOString(),
+    };
+    tx.set(ref, next);
+    tx.delete(lockRef);
+    return { checkout: next };
+  });
+}
+
 /** Called exclusively after provider verification. Retried delivery resumes after any lost response. */
 export async function settleOnlinePayment(
   db: Firestore,
@@ -303,7 +414,13 @@ export async function settleOnlinePayment(
   const eventRef = db.doc(
     `${base}/paymentProviderEvents/${digest(`${provider.name}:${event.eventId}`)}`,
   );
+  const fingerprint = digest(JSON.stringify(event));
   const checkout = await db.runTransaction(async (tx) => {
+    const seen = await tx.get(eventRef);
+    if (seen.exists) {
+      if (seen.get("fingerprint") !== fingerprint) throw new Error("Provider event conflict");
+      return null;
+    }
     const stored = checkoutRecordSchema.parse((await tx.get(ref)).data());
     if (
       stored.academyId !== event.academyId ||
@@ -316,25 +433,26 @@ export async function settleOnlinePayment(
       !provider.methods.includes(event.method)
     )
       throw new Error("Payment event does not match checkout");
-    // A verified notification can arrive before session creation returns, including after a
-    // timeout. Bind it only through the adapter's authenticated merchant/checkout correlation.
-    if (stored.providerCheckoutId === null) {
-      const next = { ...stored, providerCheckoutId: event.providerCheckoutId };
+    // Keep reconciliation from releasing the invoice while a verified success is being recorded.
+    const processing = event.status === "succeeded" && stored.status !== "succeeded";
+    if (stored.providerCheckoutId === null || (processing && stored.status !== "processing")) {
+      const next: CheckoutRecord = {
+        ...stored,
+        providerCheckoutId: event.providerCheckoutId,
+        ...(processing
+          ? { status: "processing", checkoutUrl: null, updatedAt: new Date().toISOString() }
+          : {}),
+      };
       tx.set(ref, next);
       return next;
     }
     return stored;
   });
-  const fingerprint = digest(JSON.stringify(event));
-  const existing = await eventRef.get();
-  if (existing.exists) {
-    if (existing.get("fingerprint") !== fingerprint) throw new Error("Provider event conflict");
-    return;
-  }
+  if (checkout === null) return;
   if (event.status !== "succeeded") {
     await db.runTransaction(async (tx) => {
-      const latest = checkoutRecordSchema.parse((await tx.get(ref)).data());
       const seen = await tx.get(eventRef);
+      const latest = checkoutRecordSchema.parse((await tx.get(ref)).data());
       const lockRef = db.doc(`${base}/paymentInvoiceLocks/${checkout.invoiceId}`);
       const lock = await tx.get(lockRef);
       if (seen.exists) {
@@ -342,7 +460,9 @@ export async function settleOnlinePayment(
         return;
       }
       // Success is terminal. Late decline/cancel messages cannot undo recorded money.
-      const terminalFailure = !["succeeded", "review_required"].includes(latest.status);
+      const terminalFailure = !["processing", "succeeded", "review_required"].includes(
+        latest.status,
+      );
       if (terminalFailure)
         tx.update(ref, { status: event.status, updatedAt: new Date().toISOString() });
       tx.create(eventRef, {
@@ -370,10 +490,14 @@ export async function settleOnlinePayment(
       occurredAt: event.occurredAt,
     });
   } catch (error) {
-    await ref.update({
-      status: "review_required",
-      failureCode: "settlement_requires_review",
-      updatedAt: new Date().toISOString(),
+    await db.runTransaction(async (tx) => {
+      const latest = checkoutRecordSchema.parse((await tx.get(ref)).data());
+      if (latest.status === "succeeded") return;
+      tx.update(ref, {
+        status: "review_required",
+        failureCode: "settlement_requires_review",
+        updatedAt: new Date().toISOString(),
+      });
     });
     throw error;
   }

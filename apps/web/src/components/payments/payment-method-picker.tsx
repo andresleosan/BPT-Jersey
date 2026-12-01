@@ -4,7 +4,9 @@ import { useId } from "react";
 import {
   checkoutMethods,
   paymentMethodLabels,
+  supportsCheckoutMethod,
   type CheckoutMethod,
+  type OnlinePaymentMethod,
 } from "@bpt-jersey/domain/payments";
 import { PaymentBrandIcon, PaymentCardBrands } from "./payment-brands";
 import "./payment.css";
@@ -14,18 +16,29 @@ export function PaymentMethodPicker({
   onChange,
   disabled = false,
   onChooseAtVenue,
+  availableOnlineMethods,
 }: {
   value: CheckoutMethod | "at_venue" | undefined;
   onChange: (method: CheckoutMethod) => void;
   disabled?: boolean;
   onChooseAtVenue?: () => void;
+  availableOnlineMethods?: readonly OnlinePaymentMethod[];
 }) {
   const group = useId();
+  const methods = availableOnlineMethods
+    ? checkoutMethods.filter(
+        (method) =>
+          method === "bank_transfer" || supportsCheckoutMethod(availableOnlineMethods, method),
+      )
+    : checkoutMethods;
+  const wallets = (["apple_pay", "google_pay"] as const).filter(
+    (method) => !availableOnlineMethods || availableOnlineMethods.includes(method),
+  );
   return (
     <fieldset className="bpt-payment-methods" disabled={disabled}>
       <legend>How would you like to pay?</legend>
       <div className="bpt-payment-method-grid">
-        {[...checkoutMethods, ...(onChooseAtVenue ? ["at_venue" as const] : [])].map((method) => {
+        {[...methods, ...(onChooseAtVenue ? ["at_venue" as const] : [])].map((method) => {
           return (
             <label
               className="bpt-payment-choice"
@@ -42,7 +55,11 @@ export function PaymentMethodPicker({
               />
               <span>
                 <strong>
-                  {method === "at_venue" ? "Pay at the academy" : paymentMethodLabels[method]}
+                  {method === "at_venue"
+                    ? "Pay at the academy"
+                    : method === "wallet" && wallets.length === 1 && wallets[0]
+                      ? paymentMethodLabels[wallets[0]]
+                      : paymentMethodLabels[method]}
                 </strong>
                 <small>
                   {method === "bank_transfer"
@@ -50,13 +67,16 @@ export function PaymentMethodPicker({
                     : method === "at_venue"
                       ? "Pay at reception before class"
                       : method === "card"
-                        ? "Card details and billing address"
+                        ? availableOnlineMethods
+                          ? "Continue to secure payment"
+                          : "Card details and billing address"
                         : "Pay with your digital wallet"}
                 </small>
                 {method === "wallet" ? (
                   <span className="bpt-wallet-brand-row" aria-hidden="true">
-                    <PaymentBrandIcon brand="apple_pay" decorative />
-                    <PaymentBrandIcon brand="google_pay" decorative />
+                    {wallets.map((wallet) => (
+                      <PaymentBrandIcon key={wallet} brand={wallet} decorative />
+                    ))}
                   </span>
                 ) : null}
               </span>
@@ -64,7 +84,7 @@ export function PaymentMethodPicker({
           );
         })}
       </div>
-      <PaymentCardBrands />
+      {methods.includes("card") ? <PaymentCardBrands /> : null}
     </fieldset>
   );
 }

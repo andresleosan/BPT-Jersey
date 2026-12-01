@@ -7,9 +7,12 @@ export const onlinePaymentMethods = [
   "google_pay",
 ] as const;
 export type OnlinePaymentMethod = (typeof onlinePaymentMethods)[number];
+const onlineCheckoutModes = ["off", "sandbox", "pilot", "public"] as const;
+export type OnlineCheckoutMode = (typeof onlineCheckoutModes)[number];
 export const onlinePaymentOptionsSchema = z.strictObject({
   provider: z.string().max(64),
   methods: z.array(z.enum(onlinePaymentMethods)).max(4),
+  checkoutMode: z.enum(onlineCheckoutModes).optional(),
 });
 export const onlineCheckoutMethods = ["card", "wallet"] as const;
 export type OnlineCheckoutMethod = (typeof onlineCheckoutMethods)[number];
@@ -79,7 +82,8 @@ export const prepareCheckoutSchema = z
     requestId: z.uuid(),
   })
   .refine(
-    (input) => input.billing !== undefined || ["wallet", "apple_pay", "google_pay"].includes(input.method),
+    (input) =>
+      input.billing !== undefined || ["wallet", "apple_pay", "google_pay"].includes(input.method),
     { path: ["billing"], message: "Card payments require billing details." },
   );
 export type PrepareCheckoutInput = z.infer<typeof prepareCheckoutSchema>;
@@ -105,6 +109,7 @@ export const checkoutRecordSchema = z.strictObject({
   ]),
   provider: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/u),
   providerCheckoutId: id.nullable(),
+  providerToken: z.string().min(1).max(256).optional(),
   checkoutUrl: z.url().max(2048).nullable(),
   paymentId: id.nullable(),
   failureCode: z.string().max(80).nullable(),

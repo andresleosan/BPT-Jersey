@@ -1,37 +1,80 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onRequest } from "firebase-functions/v2/https";
+import type { CheckoutRecord } from "@bpt-jersey/domain/payments";
 import { onCallWithFreshAppCheck } from "../auth/app-check.js";
 import { browserAdminCallableOptions } from "../auth/callable-options.js";
 import { financeCallableServices } from "../finance/finance-callables.js";
-import { getOnlinePaymentProvider } from "./online-provider.js";
+import { cityPayLiveLicence, getOnlinePaymentProvider } from "./online-provider.js";
+import { CityPayVerificationUnavailable } from "./citypay-sandbox.js";
 import {
   listOnlineCheckouts,
   paymentActor,
   prepareOnlineCheckout,
+  refreshOnlineCheckout,
   settleOnlinePayment,
 } from "./online-checkout.js";
 
 const options = { ...browserAdminCallableOptions, consumeAppCheckToken: true };
+const providerOptions = { ...options, secrets: [cityPayLiveLicence] };
 
-export const getOnlinePaymentOptions = onCallWithFreshAppCheck(options, async (request) => {
-  await paymentActor(request);
+function publicCheckout(
+  record: CheckoutRecord,
+  allowResume: boolean,
+): Omit<CheckoutRecord, "providerToken"> {
+  const checkout = { ...record };
+  delete checkout.providerToken;
+  if (!allowResume) checkout.checkoutUrl = null;
+  return checkout;
+}
+
+export const getOnlinePaymentOptions = onCallWithFreshAppCheck(providerOptions, async (request) => {
+  const actor = await paymentActor(request);
   if (request.data !== null)
     throw new HttpsError("invalid-argument", "Invalid payment options request.");
-  const provider = getOnlinePaymentProvider();
-  return { provider: provider.name, methods: provider.methods };
+  const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
+  return {
+    provider: provider.name,
+    methods: provider.acceptsNewCheckouts === false ? [] : provider.methods,
+    checkoutMode: provider.checkoutMode ?? "off",
+  };
 });
-export const preparePaymentCheckout = onCallWithFreshAppCheck(options, async (request) => {
+export const preparePaymentCheckout = onCallWithFreshAppCheck(providerOptions, async (request) => {
   const actor = await paymentActor(request);
-  return prepareOnlineCheckout(getFirestore(), actor, request.data, getOnlinePaymentProvider());
+  const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
+  const checkout = await prepareOnlineCheckout(getFirestore(), actor, request.data, provider);
+  return publicCheckout(
+    checkout,
+    provider.name === checkout.provider && provider.acceptsNewCheckouts !== false,
+  );
 });
 export const listPaymentCheckouts = onCallWithFreshAppCheck(options, async (request) => {
   const actor = await paymentActor(request);
-  return listOnlineCheckouts(getFirestore(), actor, request.data);
+  const history = await listOnlineCheckouts(getFirestore(), actor, request.data);
+  return { items: history.items.map((item) => publicCheckout(item, false)) };
+});
+export const refreshPaymentCheckout = onCallWithFreshAppCheck(providerOptions, async (request) => {
+  const actor = await paymentActor(request);
+  const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
+  const { checkout } = await refreshOnlineCheckout(
+    getFirestore(),
+    actor,
+    request.data,
+    provider,
+    financeCallableServices().store,
+  );
+  return {
+    checkout: checkout
+      ? publicCheckout(
+          checkout,
+          provider.name === checkout.provider && provider.acceptsNewCheckouts !== false,
+        )
+      : null,
+  };
 });
 
-/** No browser return URL or callable can mark a payment received. */
+/** Record provider-authenticated notifications independently of customer checkout availability. */
 export const onlinePaymentWebhook = onRequest(
-  { cors: false, invoker: "public", timeoutSeconds: 60 },
+  { cors: false, invoker: "public", timeoutSeconds: 60, secrets: [cityPayLiveLicence] },
   async (request, response) => {
     if (request.method !== "POST") {
       response.set("Allow", "POST").status(405).end();
@@ -49,7 +92,11 @@ export const onlinePaymentWebhook = onRequest(
     let event;
     try {
       event = await provider.verifyWebhook(request.rawBody, request.headers);
-    } catch {
+    } catch (error) {
+      if (error instanceof CityPayVerificationUnavailable) {
+        response.status(503).send("Payment notification could not be verified yet.");
+        return;
+      }
       response.status(400).send("Invalid payment notification.");
       return;
     }

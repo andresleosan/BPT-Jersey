@@ -1,0 +1,337 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { defineSecret } from "firebase-functions/params";
+import { z } from "zod";
+import {
+  verifiedPaymentEventSchema,
+  type CheckoutRecord,
+  type OnlineCheckoutMode,
+} from "@bpt-jersey/domain/payments";
+import type { OnlinePaymentProvider } from "./online-provider.js";
+
+const hostedOrigin = "https://payments.citypay.com";
+const liveProject = "bptjersey-f5a25";
+const endpoints = {
+  test: { origin: "https://sandbox.citypay.com", name: "citypay-sandbox", approvalCode: "001" },
+  live: { origin: "https://api.citypay.com", name: "citypay", approvalCode: "000" },
+} as const;
+export const cityPayLiveLicence = defineSecret("CITYPAY_LIVE_LICENCE_KEY");
+const checkoutReference = z.string().regex(/^checkout-[0-9a-f]{40}$/u);
+const minorAmount = z.number().int().positive().max(100_000_000);
+const merchantId = z.number().int().positive();
+const authCode = z.string().regex(/^[A-Za-z0-9]{1,20}$/u);
+const positiveTransaction = z.number().int().positive();
+
+const httpsUrl = z.url({ protocol: /^https$/u }).refine((value) => {
+  const url = new URL(value);
+  return !url.username && !url.password && !url.hash;
+});
+const providerConfig = z.object({
+  academyId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u),
+  clientId: z.string().trim().min(1).max(64),
+  licenceKey: z.string().trim().min(1).max(256),
+  merchantId,
+  postbackUrl: httpsUrl,
+  returnUrl: httpsUrl.optional(),
+});
+
+const createdSession = z.object({
+  result: z.literal(1),
+  mode: z.enum(["test", "live"]),
+  token: z.string().min(1).max(256),
+  url: z.url(),
+});
+
+const approvedPostback = z.object({
+  authcode: authCode,
+  amount: minorAmount,
+  errorcode: z.enum(["000", "001"]),
+  merchantid: merchantId,
+  transno: positiveTransaction,
+  identifier: checkoutReference,
+  mode: z.enum(["test", "live"]),
+  sha256: z.string().regex(/^[A-Za-z0-9+/]{43}=$/u),
+});
+
+const retrievedTransaction = z.object({
+  authcode: authCode,
+  amount_value: minorAmount,
+  currency: z.literal("GBP"),
+  datetime: z.iso.datetime({ offset: true }),
+  identifier: checkoutReference,
+  merchantid: merchantId,
+  transno: positiveTransaction,
+  instrument: z.literal("Card"),
+  bin_credit: z.boolean().optional(),
+  bin_debit: z.boolean().optional(),
+  // The gateway can report an approved sale before or after it is allocated or settled.
+  trans_status: z.enum(["Open", "Allocated", "Settled", "O", "A", "S"]),
+  trans_type: z.literal("A"),
+  result_id: z.literal(1),
+});
+const tokenStatus = z.object({
+  identifier: checkoutReference,
+  mid: merchantId,
+  is_paid: z.boolean(),
+  is_cancelled: z.boolean().optional(),
+  is_expired: z.boolean().optional(),
+  is_open_for_payment: z.boolean().optional(),
+  amount_paid: z.number().int().nonnegative().optional(),
+  trans_no: z.number().int().optional(),
+});
+const retrievalResponse = z.object({ auths: z.array(z.unknown()).max(5) });
+type CityPayConfig = z.input<typeof providerConfig>;
+
+export class CityPayVerificationUnavailable extends Error {
+  constructor() {
+    super("CityPay transaction could not be confirmed");
+  }
+}
+
+export function createCityPaySandboxProvider(rawConfig: CityPayConfig): OnlinePaymentProvider {
+  return createCityPayProvider(rawConfig, "sandbox", true);
+}
+
+function createCityPayProvider(
+  rawConfig: CityPayConfig,
+  checkoutMode: OnlineCheckoutMode,
+  acceptsNewCheckouts: boolean,
+): OnlinePaymentProvider {
+  const config = providerConfig.parse(rawConfig);
+  const mode = checkoutMode === "sandbox" ? "test" : "live";
+  const { name, origin, approvalCode } = endpoints[mode];
+
+  async function request(path: string, body?: object, apiKey?: string): Promise<unknown> {
+    const response = await fetch(origin + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey === undefined ? {} : { "cp-api-key": apiKey }),
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("CityPay request failed");
+    return response.json();
+  }
+
+  async function authenticate() {
+    return z.object({ key: z.string().min(1) }).parse(
+      await request("/v6/authenticate", {
+        clientid: config.clientId,
+        licencekey: config.licenceKey,
+      }),
+    ).key;
+  }
+
+  function assertCheckout(checkout: CheckoutRecord) {
+    if (checkout.academyId !== config.academyId || checkout.provider !== name)
+      throw new Error("CityPay checkout does not match the configured academy");
+    return checkoutReference.parse(checkout.checkoutId);
+  }
+
+  async function confirmedEvent(
+    apiKey: string,
+    transno: number,
+    identifier: string,
+    amount: number,
+    authcode?: string,
+  ) {
+    const records = retrievalResponse.parse(
+      await request("/v6/retrieve", { merchantid: config.merchantId, transno }, apiKey),
+    );
+    const matches = records.auths
+      .map((row) => retrievedTransaction.safeParse(row))
+      .flatMap((row) => (row.success ? [row.data] : []))
+      .filter(
+        (row) =>
+          row.merchantid === config.merchantId &&
+          row.transno === transno &&
+          row.identifier === identifier &&
+          row.amount_value === amount &&
+          (authcode === undefined || row.authcode === authcode),
+      );
+    const [transaction] = matches;
+    if (
+      matches.length !== 1 ||
+      !transaction ||
+      (transaction.bin_debit === true) === (transaction.bin_credit === true)
+    )
+      throw new CityPayVerificationUnavailable();
+    const transactionId = `${config.merchantId}-${transno}`;
+    return verifiedPaymentEventSchema.parse({
+      eventId: transactionId,
+      academyId: config.academyId,
+      checkoutId: identifier,
+      providerCheckoutId: identifier,
+      transactionId,
+      amountMinor: transaction.amount_value,
+      currency: transaction.currency,
+      status: "succeeded",
+      method: transaction.bin_debit ? "debit_card" : "credit_card",
+      occurredAt: new Date(transaction.datetime).toISOString(),
+    });
+  }
+
+  return {
+    name,
+    methods: ["debit_card", "credit_card"],
+    checkoutOrigins: [hostedOrigin],
+    safeCheckoutRetry: false,
+    acceptsNewCheckouts,
+    checkoutMode,
+    async createCheckout(checkout, billingReturnUrl) {
+      if (!acceptsNewCheckouts) throw new Error("CityPay checkout is paused");
+      const identifier = assertCheckout(checkout);
+      const returnBase = mode === "live" ? billingReturnUrl : config.returnUrl;
+      const returnUrl = returnBase && new URL(httpsUrl.parse(returnBase));
+      if (returnUrl) {
+        returnUrl.searchParams.set("payment", "return");
+        returnUrl.searchParams.set("invoice", checkout.invoiceId);
+      }
+      const session = createdSession.parse(
+        await request(
+          "/paylink/create",
+          {
+            merchantid: config.merchantId,
+            amount: checkout.amountMinor,
+            currency: checkout.currency,
+            identifier,
+            config: {
+              postback: config.postbackUrl,
+              postback_policy: "async",
+              ...(mode === "live" ? { options: ["BYPASS_PREAUTH"] } : {}),
+              ...(returnUrl
+                ? {
+                    redirect_success: `GET:${returnUrl.href}`,
+                    redirect_failure: `GET:${returnUrl.href}`,
+                    return_params: false,
+                    redirect_delay: 0,
+                  }
+                : {}),
+            },
+          },
+          await authenticate(),
+        ),
+      );
+      if (session.mode !== mode) throw new Error("CityPay checkout environment mismatch");
+      return {
+        providerCheckoutId: identifier,
+        providerToken: session.token,
+        checkoutUrl: session.url,
+      };
+    },
+    async inspectCheckout(checkout) {
+      const identifier = assertCheckout(checkout);
+      if (!checkout.providerToken) return { status: "pending" };
+      try {
+        const key = await authenticate();
+        const state = tokenStatus.parse(
+          await request(
+            `/paylink/${encodeURIComponent(checkout.providerToken)}/status`,
+            undefined,
+            key,
+          ),
+        );
+        if (state.identifier !== identifier || state.mid !== config.merchantId)
+          throw new CityPayVerificationUnavailable();
+        if (state.is_paid) {
+          if (state.amount_paid !== checkout.amountMinor || !state.trans_no || state.trans_no < 1)
+            throw new CityPayVerificationUnavailable();
+          return {
+            status: "succeeded",
+            event: await confirmedEvent(key, state.trans_no, identifier, checkout.amountMinor),
+          };
+        }
+        if (state.is_open_for_payment === false && state.amount_paid === 0) {
+          if (state.is_cancelled) return { status: "cancelled" };
+          if (state.is_expired) return { status: "expired" };
+        }
+        return { status: "pending" };
+      } catch {
+        throw new CityPayVerificationUnavailable();
+      }
+    },
+    async verifyWebhook(rawBody) {
+      const postback = approvedPostback.safeParse(JSON.parse(rawBody.toString("utf8")));
+      if (
+        !postback.success ||
+        postback.data.merchantid !== config.merchantId ||
+        postback.data.mode !== mode ||
+        postback.data.errorcode !== approvalCode
+      )
+        throw new Error("Invalid CityPay postback");
+      const { amount, authcode, errorcode, identifier, merchantid, transno, sha256 } =
+        postback.data;
+      const expected = createHash("sha256")
+        .update(
+          [authcode, amount, errorcode, merchantid, transno, identifier, config.licenceKey].join(
+            "",
+          ),
+        )
+        .digest();
+      if (!timingSafeEqual(expected, Buffer.from(sha256, "base64")))
+        throw new Error("Invalid CityPay postback");
+
+      // The digest excludes currency, settlement status, timestamp and funding type.
+      try {
+        return await confirmedEvent(await authenticate(), transno, identifier, amount, authcode);
+      } catch {
+        throw new CityPayVerificationUnavailable();
+      }
+    },
+  };
+}
+
+export function configuredCityPaySandbox(academyId?: string): OnlinePaymentProvider | undefined {
+  // A sandbox approval must never be written to a real finance ledger.
+  if (
+    process.env.FUNCTIONS_EMULATOR !== "true" ||
+    !process.env.GCLOUD_PROJECT?.startsWith("demo-") ||
+    !/^(?:127\.0\.0\.1|localhost):\d+$/u.test(process.env.FIRESTORE_EMULATOR_HOST ?? "")
+  )
+    return undefined;
+  const config = providerConfig.safeParse({
+    academyId: process.env.CITYPAY_SANDBOX_ACADEMY_ID,
+    clientId: process.env.CITYPAY_SANDBOX_CLIENT_ID,
+    licenceKey: process.env.CITYPAY_SANDBOX_LICENCE_KEY,
+    merchantId: Number(process.env.CITYPAY_SANDBOX_MERCHANT_ID),
+    postbackUrl: process.env.CITYPAY_SANDBOX_POSTBACK_URL,
+    returnUrl: process.env.CITYPAY_SANDBOX_RETURN_URL,
+  });
+  if (!config.success || (academyId !== undefined && academyId !== config.data.academyId))
+    return undefined;
+  return createCityPaySandboxProvider(config.data);
+}
+
+export function configuredCityPayLive(
+  academyId?: string,
+  userId?: string,
+): OnlinePaymentProvider | undefined {
+  if (
+    process.env.FUNCTIONS_EMULATOR === "true" ||
+    process.env.FIRESTORE_EMULATOR_HOST ||
+    process.env.GCLOUD_PROJECT !== liveProject ||
+    !process.env.CITYPAY_LIVE_ACADEMY_ID ||
+    (academyId !== undefined && academyId !== process.env.CITYPAY_LIVE_ACADEMY_ID)
+  )
+    return undefined;
+  const config = providerConfig.safeParse({
+    academyId: process.env.CITYPAY_LIVE_ACADEMY_ID,
+    clientId: process.env.CITYPAY_LIVE_CLIENT_ID,
+    licenceKey: cityPayLiveLicence.value(),
+    merchantId: Number(process.env.CITYPAY_LIVE_MERCHANT_ID),
+    postbackUrl: process.env.CITYPAY_LIVE_POSTBACK_URL,
+  });
+  if (!config.success) return undefined;
+  const requestedMode = process.env.CITYPAY_LIVE_CHECKOUT_MODE;
+  const mode = requestedMode === "pilot" || requestedMode === "public" ? requestedMode : "off";
+  const pilotUsers = (process.env.CITYPAY_LIVE_PILOT_USER_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim());
+  return createCityPayProvider(
+    config.data,
+    mode,
+    mode === "public" || (mode === "pilot" && !!userId && pilotUsers.includes(userId)),
+  );
+}

@@ -1,4 +1,5 @@
 import { checkoutPageSchema, checkoutRecordSchema, onlinePaymentOptionsSchema, prepareCheckoutSchema, type PrepareCheckoutInput } from "@bpt-jersey/domain/payments";
+import { z } from "zod";
 import { httpsCallable } from "./callable";
 import { getFirebaseFunctions } from "./firebase-client";
 
@@ -14,4 +15,14 @@ export async function preparePayment(input: PrepareCheckoutInput) {
 }
 export async function listPaymentActivity(invoiceId?: string) {
   return checkoutPageSchema.parse(await call("listPaymentCheckouts", invoiceId ? { invoiceId } : {})).items;
+}
+
+const refreshCheckoutResponse = z.strictObject({ checkout: checkoutRecordSchema.nullable() });
+
+export async function refreshPaymentCheckout(invoiceId: string) {
+  const { checkout } = refreshCheckoutResponse.parse(
+    await call("refreshPaymentCheckout", { invoiceId }),
+  );
+  if (checkout && checkout.invoiceId !== invoiceId) throw new Error("Unexpected invoice.");
+  return checkout;
 }
