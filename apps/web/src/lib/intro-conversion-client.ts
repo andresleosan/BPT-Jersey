@@ -1,6 +1,6 @@
 import { httpsCallable } from "./callable";
 import { z } from "zod";
-import { introConversionStateSchema, membershipApplicationSchema } from "@bpt-jersey/domain";
+import { introConversionStateSchema, membershipApplicationSchema, type MembershipApplicationDecision } from "@bpt-jersey/domain";
 import { planIds, siteValues } from "@bpt-jersey/domain/memberships";
 import { getFirebaseFunctions } from "./firebase-client";
 
@@ -35,7 +35,39 @@ export async function getIntroMembershipProofUrl(applicationId: string) {
   try { const response = await httpsCallable<{applicationId:string}, unknown>(getFirebaseFunctions(), "getIntroMembershipProofUrl")({ applicationId }); return z.strictObject({ url: z.url().refine((value) => value.startsWith("https://")), expiresAt: z.iso.datetime() }).parse(response.data); }
   catch { throw new Error("Payment evidence is unavailable."); }
 }
-export async function reviewIntroMembershipApplication(input: { applicationId: string; expectedRevision: number; decision: "approve"; occurredAt: string } | { applicationId: string; expectedRevision: number; decision: "needs_correction"|"reject"; reason: string }) {
+function reviewError(error: unknown) {
+  const { code, details, message } = (error ?? {}) as {
+    code?: string; details?: { reason?: string }; message?: string;
+  };
+  if (code === "functions/already-exists") {
+    if (details?.reason === "proof_reused")
+      return new Error("This payment evidence has already been used. Request a new screenshot.");
+    if (details?.reason === "reference_reused")
+      return Object.assign(
+        new Error("This reference was used before. Check the evidence and the bank statement before recording another payment."),
+        { reason: "reference_reused" },
+      );
+    return new Error("A payment or request with this reference already exists. Check Billing before proceeding.");
+  }
+  if (code === "functions/aborted" || code === "functions/not-found")
+    return new Error("This request has changed. Refresh the requests to see its current status.");
+  if (code === "functions/permission-denied" || code === "functions/unauthenticated")
+    return new Error("Sign in again with an office account to review this request.");
+  if (code === "functions/failed-precondition") {
+    if (details?.reason === "missing_proof")
+      return new Error("Payment evidence is missing. Request a correction.");
+    if (message === "Plan changed. Return the application for correction")
+      return new Error("The plan has changed. Return this request for correction.");
+    if (message === "This member has several subscriptions. Resolve them in Billing first")
+      return new Error("Review this member’s subscriptions in Billing before approving.");
+    if (message?.startsWith("Settle "))
+      return new Error("Settle outstanding invoices in Billing before renewing.");
+    return new Error("Check the member’s account, plan and subscription in Billing before trying again.");
+  }
+  return new Error("Could not confirm the decision. Refresh the requests before trying again.");
+}
+
+export async function reviewIntroMembershipApplication(input: MembershipApplicationDecision) {
   try { const response = await httpsCallable<typeof input, unknown>(getFirebaseFunctions(), "reviewIntroMembershipApplication")(input); return response.data; }
-  catch { throw new Error("The application could not be reviewed."); }
+  catch (error) { throw reviewError(error); }
 }

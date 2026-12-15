@@ -23,10 +23,11 @@ import * as jobs from "./course-jobs.js";
 import { exportCourseSubjectData } from "./course-privacy.js";
 import { getCourseRoster } from "./course-roster.js";
 import { getCourseCalendarPage } from "./course-calendar.js";
+import { courseProjectId } from "./course-project.js";
 const identitySecret = defineSecret("MEMBER_DIRECTORY_IDENTITY_KEY_SECRET");
 const integritySecret = defineSecret("MEMBER_DIRECTORY_MIGRATION_INTEGRITY_SECRET");
 const identitySecrets = [identitySecret, integritySecret];
-const dependencies = () => ({projectId: getApp().options.projectId ?? "", identitySecretMaterial: identitySecret.value(), integritySecretMaterial: integritySecret.value()});
+const dependencies = () => ({projectId: courseProjectId(getApp().options.projectId), identitySecretMaterial: identitySecret.value(), integritySecretMaterial: integritySecret.value()});
 function callable<T>(schema: z.ZodType<T>, office: boolean, run: (actor: CourseActor, value: T) => Promise<unknown>, secrets = identitySecrets, upload = false) {
   return onCall({...browserAdminCallableOptions, secrets, ...(upload ? {memory: "512MiB" as const, concurrency: 1, timeoutSeconds: 30} : {})}, async request => {
     const actor = await (office ? requireCourseOffice(request) : requireCourseActor(request));

@@ -350,6 +350,14 @@
  * panel's own rules rather than importing billing.css, so this page and the billing page stay
  * decoupled — either can change its own stylesheet without touching the other's.
  */
+.request-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+#membership-requests {
+  scroll-margin-top: 6rem;
+}
 .intro-applications {
   display: grid;
   gap: 1rem;
@@ -361,7 +369,7 @@
   grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 2fr);
   padding-top: 1rem;
 }
-.intro-application-row > div {
+.intro-application-row > div:first-child {
   display: grid;
   gap: 0.35rem;
 }
@@ -374,6 +382,15 @@
 .intro-application-actions label {
   display: grid;
   gap: 0.25rem;
+}
+.intro-application-actions .transfer-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-basis: 100%;
+}
+.intro-application-actions .transfer-check input {
+  width: auto;
 }
 @media (max-width: 52rem) {
   .intro-application-row {

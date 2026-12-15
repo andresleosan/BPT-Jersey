@@ -103,6 +103,7 @@ export async function saveManualSubscriptionInTransaction(
   tx: Transaction,
   actor: UserActorContext,
   raw: ManualSubscriptionInput,
+  application?: { proofId: string; confirmSeparateTransfer: boolean },
 ) {
   if (actor.role !== "owner" && actor.role !== "administrator")
     throw new HttpsError("permission-denied", "Office access is required.");
@@ -272,12 +273,65 @@ export async function saveManualSubscriptionInTransaction(
       fail("Settle other outstanding invoices in Billing first.");
     const reuseInvoice = input.operation === "update" && oldInvoice?.status === "open";
     const invoiceId = reuseInvoice ? oldInvoice.invoiceId : `manual-${input.requestId}`;
-    const paymentId =
+    let paymentId =
       settlement.kind === "paid"
         ? `payment-${createHash("sha256").update(`${actor.academyId}:${settlement.reference}`).digest("hex").slice(0, 40)}`
         : null;
-    if (paymentId && (await tx.get(ref("payments", paymentId))).exists)
-      throw new HttpsError("already-exists", "Payment reference already recorded.");
+    let separateTransfer: { priorPaymentId: string; confirmedBy: string } | undefined;
+    if (paymentId && settlement.kind === "paid") {
+      const prior = await tx.get(ref("payments", paymentId));
+      if (application) {
+        // Changing the typed reference cannot make an already approved receipt new.
+        const used = await tx.get(
+          db
+            .collection(`academies/${actor.academyId}/membershipApplications`)
+            .where("proofId", "==", application.proofId)
+            .where("status", "==", "approved")
+            .limit(1),
+        );
+        if (used.size > 0) {
+          throw new HttpsError("already-exists", "Evidence already recorded.", {
+            reason: "proof_reused",
+          });
+        }
+      }
+      if (prior.exists) {
+        const payment = parseManualPaymentRecord(prior.data());
+        // Only the application review flow may verify a distinct transfer for
+        // the same subscription. Never override a payment made by another member.
+        if (
+          !application ||
+          settlement.method !== "bank_transfer" ||
+          !payment.ok ||
+          payment.value.paymentId !== paymentId ||
+          payment.value.academyId !== actor.academyId ||
+          payment.value.method !== "bank_transfer" ||
+          payment.value.manualReference !== settlement.reference ||
+          payment.value.familyId !== student.value.familyId ||
+          !invoices.some((invoice) => invoice.invoiceId === payment.value.invoiceId)
+        ) {
+          throw new HttpsError("already-exists", "Payment reference already recorded.");
+        }
+        if (!application.confirmSeparateTransfer) {
+          throw new HttpsError("already-exists", "Payment reference already recorded.", {
+            reason: "reference_reused",
+          });
+        }
+        separateTransfer = { priorPaymentId: paymentId, confirmedBy: actor.userId };
+        // Distinct receipts, even on concurrent retries. Keep the submitted bank reference.
+        paymentId =
+          "payment-" +
+          createHash("sha256")
+            .update(JSON.stringify([actor.academyId, "separate-transfer", application.proofId]))
+            .digest("hex")
+            .slice(0, 40);
+        if ((await tx.get(ref("payments", paymentId))).exists) {
+          throw new HttpsError("already-exists", "Evidence already recorded.", {
+            reason: "proof_reused",
+          });
+        }
+      }
+    }
     const oldNoticeRef = current?.endsAt
       ? ref("adminNotifications", expiryNotificationId(membershipId, current.endsAt))
       : null;
@@ -298,7 +352,7 @@ export async function saveManualSubscriptionInTransaction(
         input.operation === "renew" &&
         current &&
         Date.parse(current.startsAt) < Date.parse(input.startsAt)
-          ? current.startsAt
+          ? new Date(current.startsAt).toISOString()
           : input.startsAt,
       endsAt: input.endsAt,
       nextBillingAt: input.endsAt,
@@ -448,6 +502,7 @@ export async function saveManualSubscriptionInTransaction(
     tx.create(receiptRef, {
       fingerprint,
       result,
+      ...(separateTransfer ? { separateTransfer } : {}),
       createdAt: now,
     });
     audit(

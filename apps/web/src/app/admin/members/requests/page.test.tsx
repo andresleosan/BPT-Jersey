@@ -658,6 +658,14 @@ describe("membership requests", () => {
     expect(
       await screen.findByRole("heading", { name: "Membership requests", level: 3 }),
     ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Membership requests" })).toHaveAttribute(
+      "href",
+      "#membership-requests",
+    );
+    expect(screen.getByRole("link", { name: "Course requests" })).toHaveAttribute(
+      "href",
+      "/admin/courses?view=requests",
+    );
   });
 
   it("hides the Membership requests section from a coach", async () => {
@@ -666,6 +674,7 @@ describe("membership requests", () => {
     await screen.findByText("Alex Adult");
 
     expect(screen.queryByRole("heading", { name: "Membership requests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Other requests" })).not.toBeInTheDocument();
   });
 });
 

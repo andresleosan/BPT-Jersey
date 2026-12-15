@@ -5,7 +5,11 @@ import { PLAN_CATALOG } from "@bpt-jersey/domain/memberships";
 import type { UserActorContext } from "@bpt-jersey/domain";
 import type { ManualSubscriptionInput } from "@bpt-jersey/domain/memberships/admin";
 import { expiryNotificationId } from "../notifications/notification-identifiers.js";
-import { listSubscriptionBilling, saveManualSubscription } from "./manual-subscription-service.js";
+import {
+  listSubscriptionBilling,
+  saveManualSubscription,
+  saveManualSubscriptionInTransaction,
+} from "./manual-subscription-service.js";
 
 const actor = {
   kind: "user",
@@ -35,6 +39,7 @@ type Ref = {
   value?: unknown;
   cap?: number;
   after?: string;
+  equalities?: [string, unknown][];
   collection: (name: string) => ReturnType<typeof collection>;
 };
 function collection(path: string) {
@@ -96,6 +101,7 @@ function harness() {
       .filter(
         ([path, value]) =>
           path.startsWith(r.path + "/") &&
+          (r.equalities ?? []).every(([key, expected]) => value[key] === expected) &&
           (r.after === undefined || path.split("/").at(-1)! > r.after) &&
           (r.op === "in"
             ? (r.value as unknown[]).includes(value[r.field!])
@@ -126,6 +132,7 @@ function harness() {
         ...reference(path),
         orderBy: () => query,
         where: (field: string, op: string, value: unknown) => {
+          if (op === "==") (query.equalities ??= []).push([field, value]);
           query.field = field;
           query.op = op;
           query.value = value;
@@ -194,6 +201,63 @@ const paid = {
   occurredAt: time,
 } as const;
 describe("office subscription settlements", () => {
+  it("requires explicit verification of a separate bank transfer and never reuses its proof", async () => {
+    const h = harness();
+    const first = input({ ...paid, method: "bank_transfer" });
+    const existing = await saveManualSubscription(h.db, actor, first);
+    const renewal = {
+      ...first,
+      requestId: randomUUID(),
+      operation: "renew" as const,
+      membershipId: existing.membershipId,
+      expectedUpdatedAt: existing.updatedAt,
+      startsAt: existing.endsAt!,
+      endsAt: "2027-09-01T10:00:00.000Z",
+    };
+    const approve = (confirmSeparateTransfer: boolean) =>
+      h.db.runTransaction((tx) =>
+        saveManualSubscriptionInTransaction(h.db, tx, actor, renewal, {
+          proofId: "b".repeat(64),
+          confirmSeparateTransfer,
+        }),
+      );
+    await expect(saveManualSubscription(h.db, actor, renewal)).rejects.toMatchObject({
+      code: "already-exists",
+    });
+    await expect(approve(false)).rejects.toMatchObject({ details: { reason: "reference_reused" } });
+    const prior = base + "membershipApplications/old";
+    h.records.set(prior, {
+      status: "approved",
+      proofId: "b".repeat(64),
+      studentId: first.studentId,
+    });
+    await expect(
+      h.db.runTransaction((tx) =>
+        saveManualSubscriptionInTransaction(
+          h.db,
+          tx,
+          actor,
+          {
+            ...renewal,
+            settlement: { ...first.settlement, reference: "DIFFERENT" },
+          },
+          { proofId: "b".repeat(64), confirmSeparateTransfer: false },
+        ),
+      ),
+    ).rejects.toMatchObject({ details: { reason: "proof_reused" } });
+    await expect(approve(true)).rejects.toMatchObject({ details: { reason: "proof_reused" } });
+    h.records.set(prior, {
+      status: "rejected",
+      proofId: "b".repeat(64),
+      studentId: first.studentId,
+    });
+    const saved = await approve(true);
+    expect(await approve(true)).toEqual(saved);
+    expect([...h.records.keys()].filter((p) => p.includes("/payments/"))).toHaveLength(2);
+    expect(h.records.get(base + "membershipChanges/" + renewal.requestId)).toMatchObject({
+      separateTransfer: { confirmedBy: actor.userId },
+    });
+  });
   it("activates West PAYG without an invoice or complimentary access and replays once", async () => {
     const h = harness();
     const command = { ...input({ kind: "pay-as-you-go" }), endsAt: null };

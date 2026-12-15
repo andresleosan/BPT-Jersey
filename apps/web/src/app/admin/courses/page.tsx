@@ -45,6 +45,9 @@ export default function AdminCoursesPage() {
     const query = new URLSearchParams(window.location.search);
     if (query.get("create") === "1") setEditor(true);
     const courseId = query.get("course");
+    if (!courseId && query.get("create") !== "1" && query.get("view") === "requests") {
+      setTab("requests");
+    }
     if (courseId) {
       void courseApi.course({courseId}).then(course => {
         if (active) {setSelected(course); setEditor(false);}
@@ -482,7 +485,9 @@ export default function AdminCoursesPage() {
                   </h3>
                   <p>{courseMoney(e.priceMinor)}</p>
                   <p className="course-meta">
-                    Submitted {courseDate(e.submittedAt ?? e.createdAt)}
+                    {Number.isFinite(Date.parse(e.submittedAt ?? e.createdAt))
+                      ? `Submitted ${courseDate(e.submittedAt ?? e.createdAt)}`
+                      : "Submission date unavailable"}
                   </p>
                 </div>
                 <button

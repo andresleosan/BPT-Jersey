@@ -108,6 +108,7 @@ export const membershipApplicationDecisionSchema = z.discriminatedUnion("decisio
     ...decisionBase,
     decision: z.literal("approve"),
     occurredAt: instantSchema,
+    confirmSeparateTransfer: z.literal(true).optional(),
   }),
 ]);
 export type MembershipApplicationDecision = z.infer<

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PLAN_CATALOG, type PlanId } from "@bpt-jersey/domain/memberships";
 import { getLevelCatalog } from "../../../../lib/levels-client";
@@ -368,30 +369,8 @@ function EnrolmentRequestQueueContent() {
   const [state, setState] = useState<QueueState>({ status: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [membershipRequestsLoaded, setMembershipRequestsLoaded] = useState(false);
-  const membershipRequestsRef = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("waiting");
-
-  useEffect(() => {
-    if (!office || membershipRequestsLoaded) return;
-    const element = membershipRequestsRef.current;
-    if (!element || typeof IntersectionObserver === "undefined") {
-      setMembershipRequestsLoaded(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setMembershipRequestsLoaded(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [office, membershipRequestsLoaded]);
 
   const [notes, setNotes] = useState<Readonly<Record<string, string>>>({});
   // Which trial label the office picked; both grant the same trial and the age decides the classes.
@@ -649,7 +628,10 @@ function EnrolmentRequestQueueContent() {
           : current,
       );
       if (openDetailId === request.enrolmentRequestId) setOpenDetailId(undefined);
-      setNotice({ tone: "success", text: `Enrolment of ${request.applicantName} denied and deleted.` });
+      setNotice({
+        tone: "success",
+        text: `Enrolment of ${request.applicantName} denied and deleted.`,
+      });
     } catch (error) {
       setNotice({
         tone: "error",
@@ -683,6 +665,20 @@ function EnrolmentRequestQueueContent() {
         eyebrow="People"
         title="Enrolment requests"
       />
+      {office ? (
+        <nav aria-label="Other requests" className="request-shortcuts">
+          <a className="staff-secondary-button" href="#membership-requests">
+            Membership requests
+          </a>
+          <Link
+            className="staff-secondary-button"
+            prefetch={false}
+            href="/admin/courses?view=requests"
+          >
+            Course requests
+          </Link>
+        </nav>
+      ) : null}
       <section id="new-enrolments" aria-label="New enrolment requests">
         <div className="enrolment-queue-heading">
           <div>
@@ -896,7 +892,9 @@ function EnrolmentRequestQueueContent() {
                         onClick={() => void deny(request)}
                         type="button"
                       >
-                        {busyId === request.enrolmentRequestId ? "Please wait..." : "Deny Enrolment"}
+                        {busyId === request.enrolmentRequestId
+                          ? "Please wait..."
+                          : "Deny Enrolment"}
                       </button>
                     </div>
                   ) : null}
@@ -1115,28 +1113,9 @@ function EnrolmentRequestQueueContent() {
         ) : null}
       </section>
       {office ? (
-        <section
-          aria-labelledby="membership-requests-title"
-          className="admin-panel-card"
-          ref={membershipRequestsRef}
-        >
-          <div className="admin-panel-card-heading">
-            <div>
-              <h3 id="membership-requests-title">Membership requests</h3>
-            </div>
-          </div>
-          {membershipRequestsLoaded ? (
-            <IntroApplicationsPanel />
-          ) : (
-            <button
-              className="staff-secondary-button"
-              type="button"
-              onClick={() => setMembershipRequestsLoaded(true)}
-            >
-              Load membership requests
-            </button>
-          )}
-        </section>
+        <div id="membership-requests" className="admin-panel-card">
+          <IntroApplicationsPanel reloadToken={reloadToken} />
+        </div>
       ) : null}
     </section>
   );

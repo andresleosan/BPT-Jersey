@@ -21,12 +21,27 @@ function office(actor: UserActorContext) {
   if (!["owner", "administrator"].includes(actor.role))
     throw new HttpsError("permission-denied", "Office access is required");
 }
+
+// Keep the original on the application and the existing lookup key for older payments.
+// For a reference outside the billing format, use a stable key across submissions.
+function settlementReference(reference: string): string {
+  const key = reference
+    .trim()
+    .replace(/[^A-Za-z0-9._:-]+/gu, "-")
+    .slice(0, 120);
+  if (/^[A-Za-z0-9]/u.test(key)) return key;
+  return (
+    "BPT-" +
+    createHash("sha256").update(reference.trim().normalize("NFKC")).digest("hex").slice(0, 32)
+  );
+}
+
 export async function listIntroApplications(db: Firestore, actor: UserActorContext) {
   office(actor);
   const page = await db
     .collection(`academies/${actor.academyId}/membershipApplications`)
-    // Newest first so the cap drops old history, never a fresh application (single-field index).
-    .orderBy("createdAt", "desc")
+    // Completed applications must not displace outstanding decisions from the queue.
+    .where("status", "==", "pending_review")
     .limit(100)
     .get();
   return page.docs
@@ -160,6 +175,7 @@ export async function reviewIntroApplication(
       !plan.value.active ||
       plan.value.updatedAt !== current.data.planUpdatedAt ||
       plan.value.priceMinor !== current.data.priceMinor ||
+      plan.value.billingPeriod !== current.data.billingPeriod ||
       !plan.value.classSites.includes(current.data.site)
     ) {
       throw new HttpsError(
@@ -201,34 +217,44 @@ export async function reviewIntroApplication(
       renewing?.planId === current.data.planId &&
       renewing.endsAt !== null &&
       Date.parse(renewing.endsAt) > Date.parse(input.occurredAt)
-        ? renewing.endsAt
+        ? new Date(renewing.endsAt).toISOString()
         : input.occurredAt;
     const endsAt = current.data.billingPeriod === "monthly" ? addSubscriptionMonth(startsAt) : null;
+    const { bankReference, proofId, billingPeriod } = current.data;
+    if (billingPeriod !== "per-session" && (!bankReference || !proofId)) {
+      throw new HttpsError("failed-precondition", "Payment evidence is missing.", {
+        reason: "missing_proof",
+      });
+    }
     const settlement =
-      current.data.billingPeriod === "per-session"
-        ? ({ kind: "pay-as-you-go" } as const)
+      billingPeriod === "per-session"
+        ? { kind: "pay-as-you-go" as const }
         : {
             kind: "paid" as const,
             amountMinor: current.data.priceMinor,
             method: "bank_transfer" as const,
-            // Non-per-session applications require a bank reference at submission.
-            reference: current.data.bankReference!
-              .trim()
-              .replace(/[^A-Za-z0-9._:-]+/gu, "-")
-              .slice(0, 120),
+            reference: settlementReference(bankReference!),
             occurredAt: input.occurredAt,
           };
-    const subscription = await saveManualSubscriptionInTransaction(db, tx, actor, {
-      studentId: current.data.studentId,
-      membershipId: renewing?.membershipId ?? null,
-      expectedUpdatedAt: renewing ? new Date(renewing.updatedAt).toISOString() : null,
-      requestId: current.data.requestId,
-      operation: renewing ? "renew" : "assign",
-      planId: current.data.planId,
-      startsAt,
-      endsAt,
-      settlement,
-    });
+    const subscription = await saveManualSubscriptionInTransaction(
+      db,
+      tx,
+      actor,
+      {
+        studentId: current.data.studentId,
+        membershipId: renewing?.membershipId ?? null,
+        expectedUpdatedAt: renewing ? new Date(renewing.updatedAt).toISOString() : null,
+        requestId: current.data.requestId,
+        operation: renewing ? "renew" : "assign",
+        planId: current.data.planId,
+        startsAt,
+        endsAt,
+        settlement,
+      },
+      proofId && settlement.kind === "paid"
+        ? { proofId, confirmSeparateTransfer: input.confirmSeparateTransfer === true }
+        : undefined,
+    );
 
     tx.update(ref, {
       status: "approved",

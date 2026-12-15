@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAN_CATALOG } from "@bpt-jersey/domain/memberships";
+import { manualSubscriptionSchema } from "@bpt-jersey/domain/memberships/admin";
 import type { UserActorContext } from "@bpt-jersey/domain";
 import type { Firestore } from "firebase-admin/firestore";
 
@@ -180,6 +181,37 @@ const decision = {
 
 describe("reviewIntroApplication", () => {
   beforeEach(() => vi.clearAllMocks());
+  it.each(["#123", "Álvaro García", "東京", "TEST-2026"])(
+    "can settle a submitted reference %s without losing the original",
+    async (bankReference) => {
+      const data = seed();
+      data[applicationPath].bankReference = bankReference;
+      const store = fakeFirestore(data);
+      manual.save.mockImplementationOnce(async (_db, _tx, _actor, raw) => {
+        const { settlement } = manualSubscriptionSchema.parse(raw);
+        expect(settlement.kind).toBe("paid");
+        if (bankReference === "TEST-2026")
+          expect(settlement).toMatchObject({ reference: bankReference });
+        return { membershipId: "manual-request-1" };
+      });
+      await reviewIntroApplication(store.db, actor, decision);
+      expect(store.records.get(applicationPath)).toMatchObject({
+        status: "approved",
+        bankReference,
+      });
+    },
+  );
+  it("requires evidence before a paid approval", async () => {
+    const data = seed();
+    const store = fakeFirestore({
+      ...data,
+      [applicationPath]: { ...data[applicationPath], proofId: null },
+    });
+    await expect(reviewIntroApplication(store.db, actor, decision)).rejects.toMatchObject({
+      code: "failed-precondition",
+    });
+    expect(manual.save).not.toHaveBeenCalled();
+  });
   it("commits the subscription and decision through the same transaction", async () => {
     const store = fakeFirestore(seed());
     manual.save.mockImplementation(async (_db, transaction) => {

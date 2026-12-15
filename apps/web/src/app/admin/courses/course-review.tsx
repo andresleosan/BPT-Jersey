@@ -26,22 +26,38 @@ export function CourseReview({
   const [proof, setProof] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [duplicate, setDuplicate] = useState(false);
-  const [incidents, setIncidents] = useState<CoursePage<CoursePaymentIncident> | null>(null);
-  const [refunds, setRefunds] = useState<CoursePage<CourseRefund> | null>(null);
+  // History can be loading (undefined) or unavailable (null) without blocking the decision.
+  const [incidents, setIncidents] = useState<CoursePage<CoursePaymentIncident> | null>();
+  const [refunds, setRefunds] = useState<CoursePage<CourseRefund> | null>();
+  const unavailable = [incidents === null && "payment incidents", refunds === null && "refunds"]
+    .filter(Boolean)
+    .join(" and ");
   const action = useCourseAction();
   const draftRefundId = useRef(crypto.randomUUID());
+  const loadGeneration = useRef(0);
   const refresh = useCallback(async () => {
+    const ticket = ++loadGeneration.current;
     setError("");
+    setIncidents(undefined);
+    setRefunds(undefined);
+    void courseApi
+      .incidents({ enrolmentId })
+      .catch(() => null)
+      .then((page) => {
+        if (ticket === loadGeneration.current) setIncidents(page);
+      });
+    void courseApi
+      .refunds({ enrolmentId })
+      .catch(() => null)
+      .then((page) => {
+        if (ticket === loadGeneration.current) setRefunds(page);
+      });
     try {
-      const [d, i, r] = await Promise.all([
-        courseApi.detail({ enrolmentId }),
-        courseApi.incidents({ enrolmentId }),
-        courseApi.refunds({ enrolmentId }),
-      ]);
-      setDetail(d);
-      setIncidents(i);
-      setRefunds(r);
+      const request = await courseApi.detail({ enrolmentId });
+      if (ticket === loadGeneration.current) setDetail(request);
     } catch (e) {
+      if (ticket !== loadGeneration.current) return;
+      setDetail(null);
       setError(courseError(e));
     }
   }, [enrolmentId]);
@@ -50,6 +66,9 @@ export function CourseReview({
     setProof(null);
     setError("");
     void refresh();
+    return () => {
+      loadGeneration.current++;
+    };
   }, [refresh]);
   async function decide(kind: "approve" | "reject" | "correction" | "withdraw" | "keep") {
     if (!detail) return;
@@ -70,6 +89,7 @@ export function CourseReview({
       "Decision saved.",
     );
     if (result) {
+      setDetail({ ...detail, enrolment: result });
       setReason("");
       setDuplicate(false);
       await refresh();
@@ -125,13 +145,33 @@ export function CourseReview({
       onChanged();
     }
   }
+  const feedback = (
+    <>
+      {action.message && (
+        <p role="status" className="course-feedback">
+          {action.message}
+        </p>
+      )}
+      {action.error && (
+        <p role="alert" className="course-error">
+          {action.error}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="course-error">
+          {error}
+        </p>
+      )}
+    </>
+  );
   if (!detail)
     return (
       <div className="course-panel">
+        {feedback}
         {error ? (
-          <p className="course-error" role="alert">
-            {error}
-          </p>
+          <button className="course-link" onClick={() => void refresh()}>
+            Refresh request
+          </button>
         ) : (
           <CourseLoading label="Loading enrolment" />
         )}
@@ -153,16 +193,12 @@ export function CourseReview({
         </button>
       </div>
       <p>{detail.courseTitle}</p>
-      {(error || action.error) && (
-        <p role="alert" className="course-error">
-          {error || action.error}
+      {unavailable && (
+        <p role="status" className="course-notice">
+          Could not load {unavailable}. Select Refresh request to try again.
         </p>
       )}
-      {action.message && (
-        <p role="status" className="course-feedback">
-          {action.message}
-        </p>
-      )}
+      {feedback}
       <dl className="course-facts">
         <div>
           <dt>Status</dt>
@@ -296,7 +332,11 @@ export function CourseReview({
       <details>
         <summary>Accepted cancellation terms</summary>
         <p className="course-prose">{e.acceptedTerms}</p>
-        <p className="course-meta">Accepted {courseDate(e.acceptedAt)}</p>
+        <p className="course-meta">
+          {Number.isFinite(Date.parse(e.acceptedAt))
+            ? `Accepted ${courseDate(e.acceptedAt)}`
+            : "Acceptance date unavailable"}
+        </p>
       </details>
       {!!incidents?.items.length && (
         <section>
@@ -345,7 +385,7 @@ export function CourseReview({
           )}
         </section>
       )}
-      {e.receivedMinor > 0 && (
+      {e.receivedMinor > 0 && refunds && (
         <section>
           <h3>Manual refunds</h3>
           <p>
