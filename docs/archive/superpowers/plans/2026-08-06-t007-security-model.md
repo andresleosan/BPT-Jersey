@@ -1,12 +1,12 @@
 # T007 Security Model Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task. Cronos must execute inline and must not delegate to subagents.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task.
 
 **Goal:** Produce and verify the preliminary data-classification, threat-model, and role-access baseline required before BPT Jersey implements domain data or authorization.
 
 **Architecture:** One technology-independent security document will be the source of truth for classifications, threats, access boundaries, and downstream control ownership. It will describe policy intent without prematurely defining Firestore collections, custom claims, Firebase Rules, R2 paths, or API contracts.
 
-**Tech Stack:** Markdown, Git, ripgrep, existing Cronos `security-baseline`, `BRIEF.md`, `STACK.md`, and `tasks.md`.
+**Tech Stack:** Markdown, Git, ripgrep, existing `security-baseline`, `BRIEF.md`, `STACK.md`, and `tasks.md`.
 
 ## Global Constraints
 

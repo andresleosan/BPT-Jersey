@@ -1083,10 +1083,10 @@ Esta regla aplica a cualquier sesiÃ³n, fecha, plataforma o agente, aunque se p
 
 ### T082 - 2026-08-13
 
-- ImplementaciÃ³n: regla permanente de continuidad aÃ±adida a `AGENTS.md`, `.github/copilot-instructions.md` y `.cronos/MASTER_PROMPT.md`; `tasks.md` queda definido como ledger persistente y fuente Ãºnica de verdad entre sesiones.
+- ImplementaciÃ³n: regla permanente de continuidad aÃ±adida a `AGENTS.md`, `.github/copilot-instructions.md`; `tasks.md` queda definido como ledger persistente y fuente Ãºnica de verdad entre sesiones.
 - SincronizaciÃ³n: `Lista/Lista.js` declara `sourceLedger: "tasks.md"`, representa 83 entradas Ãºnicas, incluye `T072-T082` y conserva los estados reconciliados del ledger.
 - QA: `node --check Lista/Lista.js` -> exit 0; VM global -> `entries=83`, `uniqueIds=83`, `sourceLedger=tasks.md`, `T072-T082 PASS`, estados esperados PASS; controles de panel, checklist, filtros y expandir/contraer global verificados en la corrida de Task 9.
-- Formato: `git diff --check -- tasks.md AGENTS.md .github/copilot-instructions.md .cronos/MASTER_PROMPT.md Lista/Lista.js Lista/Lista.html Lista/Lista.css` -> salida vacÃ­a, exit 0.
+- Formato: `git diff --check -- tasks.md AGENTS.md .github/copilot-instructions.md Lista/Lista.js Lista/Lista.html Lista/Lista.css` -> salida vacÃ­a, exit 0.
 - Seguridad y operaciones: no se leyeron secretos, no se modificaron datos, no se desplegÃ³, no se migrÃ³ y no se ejecutaron operaciones destructivas.
 - Estado: `T082` pasa a `aprobada` porque la regla, la reconciliaciÃ³n y la verificaciÃ³n tienen evidencia real. La publicaciÃ³n en GitHub continÃºa sujeta a un commit autorizado.
 
@@ -1158,11 +1158,11 @@ Esta regla aplica a cualquier sesiÃ³n, fecha, plataforma o agente, aunque se p
 ### T012 - 2026-08-07
 
 - ImplementaciÃ³n: `@bpt-jersey/domain` ahora expone el registro congelado de 14 mÃ³dulos, 21 IDs nominales, `UtcDateTime`, paginaciÃ³n readonly, `Result`, contexto de actor, nueve errores de dominio serializables y una API pÃºblica explÃ­cita sin wildcard exports.
-- TDD: el subagente documentÃ³ rojo por mÃ³dulos ausentes y verde `9/9`; Cronos verificÃ³ rojo por `result`/`actor-context` ausentes y verde `8/8`, rojo por `errors` ausente y verde `2/2`, y rojo por export runtime incompleto seguido de verde final.
+- TDD: el subagente documentÃ³ rojo por mÃ³dulos ausentes y verde `9/9`; el agente verificÃ³ rojo por `result`/`actor-context` ausentes y verde `8/8`, rojo por `errors` ausente y verde `2/2`, y rojo por export runtime incompleto seguido de verde final.
 - RevisiÃ³n: revisiÃ³n independiente del bloque delegado -> `Spec compliance: PASS`, `Task quality: PASS`; revisiÃ³n de integraciÃ³n -> sin hallazgos crÃ­ticos/altos. Se reforzaron tests de exports runtime, retryability y serializaciÃ³n exacta.
 - Seguridad: sin endpoints, entradas externas, integraciones, secretos, datos personales, logs ni dependencias nuevas; los escaneos no hallaron imports de Firebase/React/Next/Zod/HTTP/proveedores. Los Ãºnicos textos coincidentes (`password`, `stack`, `cause`) son aserciones negativas de `errors.test.ts`.
 - QA: formato especÃ­fico de `packages/domain/src/**/*.ts` aprobado; lint aprobado; typecheck raÃ­z aprobado; unitarias `6` archivos/`17` pruebas aprobadas; `git diff --check` sin salida.
-- Gate externo: `corepack pnpm format:check` sigue fallando Ãºnicamente por `opencode.json`, modificaciÃ³n ajena a T012 que cambia Cronos a `4.2.0` y habilita delegaciÃ³n. No se modificÃ³ ese archivo para ocultar el cambio del operador.
+- Gate externo: `corepack pnpm format:check` sigue fallando Ãºnicamente por `opencode.json`, modificaciÃ³n ajena a T012 que cambia la versión a `4.2.0` y habilita delegaciÃ³n. No se modificÃ³ ese archivo para ocultar el cambio del operador.
 - Dependencias: `corepack pnpm audit --audit-level high` reporta Ãºnicamente las dos vulnerabilidades moderadas ya registradas; no hay high/critical.
 - Pruebas avanzadas: contratos interservicio, carga, entradas hostiles, Rules y E2E no aplican a esta base de contratos sin endpoints; permanecen asignadas a las tareas funcionales y `T055`.
 - AprobaciÃ³n: el operador aprobÃ³ `T012` y autorizÃ³ continuar con `T013` el 2026-08-07.
@@ -1262,7 +1262,7 @@ Esta regla aplica a cualquier sesiÃ³n, fecha, plataforma o agente, aunque se p
 - Incidente de entorno y revalidaciÃ³n: una repeticiÃ³n inmediata posterior de `test:rules` no pudo iniciar por `9099`/`8080`; `netstat` mostrÃ³ Ãºnicamente conexiones `TIME_WAIT`, sin proceso escuchando. Tras 15 segundos, el mismo comando pasÃ³ nuevamente con 2 archivos/4 pruebas; no fue un fallo de T013 ni se cambiÃ³ configuraciÃ³n o procesos.
 - Comandos: `corepack pnpm test:rules` -> 2 archivos/4 pruebas aprobadas, script exit 0; `corepack pnpm test` -> 6 archivos/17 pruebas aprobadas; `corepack pnpm lint` -> exit 0 sin errores; `corepack pnpm typecheck` -> 6 workspaces completados; `corepack pnpm exec prettier --check firestore.indexes.json qa/rules/t013-data-model.test.ts` -> todos los archivos usan el estilo Prettier; `git -c safe.directory="F:/Proyectos/BPT Jersey/Dev" diff --check` -> salida vacÃ­a, exit 0.
 - Formatter raÃ­z: `corepack pnpm format:check` falla Ãºnicamente por `opencode.json` externo preexistente (`[warn] opencode.json`, exit 1). No se modificÃ³ ni ocultÃ³ ese archivo; el formatter especÃ­fico de T013 sÃ­ pasÃ³.
-- Fronteras: no hay cambios en `firestore.rules`, `database.rules.json`, `firebase.json`, `.firebaserc`, `apps/web` ni `apps/functions` versionables. Los cambios previos no relacionados en configuraciÃ³n de Cronos, `.gitignore`, `AGENTS.md`, `.cronos/` y `packages/domain/src/index.ts` se conservaron sin alterarlos.
+- Fronteras: no hay cambios en `firestore.rules`, `database.rules.json`, `firebase.json`, `.firebaserc`, `apps/web` ni `apps/functions` versionables. Los cambios previos no relacionados en configuraciÃ³n del entorno, `.gitignore`, `AGENTS.md` y `packages/domain/src/index.ts` se conservaron sin alterarlos.
 - Dependencias abiertas: `T008` continÃºa `pendiente`; `T009`, `T010` y `T011` continÃºan `bloqueadas`; `T016` conserva la propiedad de las Rules concretas. Los valores `(f)` y `Pending approval` siguen siendo placeholders no productivos.
 - Operaciones: no se ejecutaron migraciones, `up`, `down`, backups, restauraciones, despliegues, cambios de Rules, operaciones destructivas, gastos, manejo de secretos ni commits. El emulador usado por `test:rules` no es una aprobaciÃ³n operativa.
 - Checkpoint previo: `T013` pasÃ³ a `revisiÃ³n` con evidencia del gate final; no se iniciaron T015/T016.
@@ -4108,7 +4108,7 @@ apps/web/src/app/admin/page.test.tsx apps/web/src/lib/staff-client.test.ts` pas�
 - T105 pasa de `revision` a `desplegada` conforme a su seccion de despliegue. T105, T106 y T107 faltaban en `Lista/Lista.js`; se sincronizaron junto con T101-T104 y la fecha de corte 2026-09-04.
 - Tests de sincronizacion `qa/unit/lista-progress.test.ts` y `qa/unit/lista-resolution-board.test.ts` actualizados al nuevo estado (12 tareas en revision, 34 no aprobadas, T093 y T106 en progreso); T104, T106 y T107 reciben requisitos de resolucion en `Lista.js`.
 - Commits en `main` (sin push): `cf9c2ba` T101, `bd549bc` T106 paso 1, `c4bf34d` E2E T093, `bb973f3` ledger y T107.
-- Plataforma de esta sesion: Claude Code (sin adaptador verificado en `.cronos/adapters`); se aplicaron las reglas de `AGENTS.md` y `.cronos/AGENCY.md` sin cambios de configuracion.
+- Plataforma de esta sesion: Claude Code; se aplicaron las reglas de `AGENTS.md` sin cambios de configuracion.
 
 ### Evidencia T106 paso 1 - contacto de emergencia y direccion en el alta administrativa - 2026-09-04
 

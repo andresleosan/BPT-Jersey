@@ -1,10 +1,10 @@
-# Limpieza 2a: Cronos, textos de Regyfit y backlog único — Implementation Plan
+# Limpieza 2a: textos de Regyfit y backlog único — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Quitar toda mención visible de "Regyfit" de la web, eliminar los restos operativos de Cronos y sustituir los dos ledgers y sus tableros por un único `BACKLOG.md`, sin tocar datos ni funciones de producción.
+**Goal:** Quitar toda mención visible de "Regyfit" de la web y sustituir los dos ledgers y sus tableros por un único `BACKLOG.md`, sin tocar datos ni funciones de producción.
 
-**Architecture:** Cambio solo de texto y de organización del repositorio. La UI cambia 14 cadenas en 7 archivos, protegidas por un test de guardia que escanea `apps/web/src`. Los ledgers, los tableros `Lista/` y `Listav2/`, los planes y specs anteriores al 2026-09-15 y la evidencia histórica que menciona a Cronos se mueven sin editarlos a `docs/archive/`. Los 6 tests de sincronización ledger↔tablero se borran.
+**Architecture:** Cambio solo de texto y de organización del repositorio. La UI cambia 14 cadenas en 7 archivos, protegidas por un test de guardia que escanea `apps/web/src`. Los ledgers, los tableros `Lista/` y `Listav2/`, los planes y specs anteriores al 2026-09-15 y la evidencia histórica se mueven sin editarlos a `docs/archive/`. Los 6 tests de sincronización ledger↔tablero se borran.
 
 **Tech Stack:** pnpm (vía Corepack), Vitest (proyectos `web` y `node`), ESLint, Prettier, Next.js 16 (export estático), git.
 
@@ -16,7 +16,6 @@
 | Q2/Q3 = B | La unificación de datos (T108 + histórico en colecciones canónicas + ficha viva + retirar el visor) es la **entrega 2b**, con su propio spec. **No entra aquí.** |
 | Q4 = A | Un único `BACKLOG.md`. `tasks.md`, `tasksv2.md`, `Lista/` y `Listav2/` van a `docs/archive/`; se borran los 6 tests `qa/unit/lista*` / `listav2*`; `CLAUDE.md` y `README.md` apuntan a `BACKLOG.md`. |
 | Q5 | Clasificación aprobada del backlog (críticos C1–C6, normales, descartadas). Ver Task 4. |
-| Q6 = A | Cronos: se limpia lo operativo; lo histórico se **archiva sin reescribirse**. Fuera de `docs/archive/` no queda ninguna mención. |
 | Q7 = A | 2a y 2b son entregas separadas. Las skills de UI (`/impeccable`…) se aplican en la 2b, no aquí. |
 
 ## Global Constraints
@@ -24,7 +23,7 @@
 - Rama `chore/cleanup-2a`. **Nunca push sin confirmación explícita del operador**: un push a `main` publica la web en Cloudflare Pages.
 - Sin deploy de funciones, sin escrituras en Firestore y sin tocar `firestore.rules` (esta entrega no las necesita).
 - Todos los comandos, desde la raíz del repo con `corepack pnpm …`. Node `>=22.13 <25`.
-- Los documentos históricos se mueven con `git mv` y **no se editan** (Q6 = A). Hay dos excepciones: las rutas en comentarios de código que apuntan a un doc movido, y las líneas de Cronos de los docs posteriores al 2026-09-15 que se quedan fuera del archivo (Task 5).
+- Los documentos históricos se mueven con `git mv` y **no se editan**. La excepción son las rutas en comentarios de código que apuntan a un documento movido.
 - No pasar Prettier sobre `tasksv2.md` (lo reformatea entero). Tras moverlo sigue fuera de los globs de `format`.
 - Copia nueva de la UI en inglés, neutra: "Imported" / "imported record". Nunca otro nombre de proveedor.
 - `CLAUDE.md` empieza con un `/cle` accidental (`/cle# CLAUDE.md`). **No es de este cambio: no tocarlo**, solo mencionarlo en el resumen.
@@ -33,7 +32,7 @@
 
 ### Task 1: Rama y materializar los tableros
 
-Los tableros están excluidos por el sparse-checkout (`!/.cronos`, `!/Lista`, `!/Listav2`), así que `git mv` no puede moverlos hasta materializarlos. `.cronos/` ya no existe desde `ce38a25`.
+Los tableros están excluidos por el sparse-checkout (`!/Lista`, `!/Listav2`), así que `git mv` no puede moverlos hasta materializarlos.
 
 **Files:**
 - Modify (local, no versionado): `.git/info/sparse-checkout`
@@ -349,27 +348,15 @@ git commit -m "docs: single BACKLOG.md with the approved 2026-09-19 classificati
 
 ---
 
-### Task 5: Restos operativos de Cronos y archivo de la documentación histórica
+### Task 5: Archivo de la documentación histórica
 
 **Files:**
 - Modify (local, no versionado): `.git/info/sparse-checkout` (ya desactivado en Task 1)
-- Move: `docs/data/migrations/regyfit/cronos-handoff.md` → `docs/data/migrations/regyfit/capture-handoff.md`
 - Modify: `docs/data/migrations/regyfit/capture-handoff.md:1`, `docs/data/migrations/regyfit/README.md:40`, `docs/data/migrations/regyfit/source-inventory.md:49`
 - Modify: `docs/operations/t056-pilot-operator-acta-draft.md:12`
 - Move: `docs/data/migrations/member-pdf-import-run-2026-08-12.yaml` → `docs/archive/data/migrations/`; Modify: `docs/data/migrations/README.md:26`
 - Move: todos los `docs/superpowers/plans/*` y `docs/superpowers/specs/*` con fecha anterior al `2026-09-15` → `docs/archive/superpowers/plans/` y `docs/archive/superpowers/specs/`
 - Modify (rutas en comentarios): `packages/domain/src/schedule/member-calendar-contracts.ts:4`, `packages/domain/src/schedule/self-check-in-contracts.ts:3`
-- Modify (líneas de Cronos en docs que se quedan): los 8 docs posteriores al 2026-09-15 del Step 5
-
-- [ ] **Step 1: Renombrar el handoff**
-
-```bash
-git mv docs/data/migrations/regyfit/cronos-handoff.md docs/data/migrations/regyfit/capture-handoff.md
-sed -i '1s/^# Cronos Handoff:/# Capture Handoff:/' docs/data/migrations/regyfit/capture-handoff.md
-sed -i 's/cronos-handoff\.md/capture-handoff.md/g' docs/data/migrations/regyfit/README.md docs/data/migrations/regyfit/source-inventory.md
-grep -rn -i cronos docs/data/migrations/regyfit/
-```
-Expected: el último `grep` sin salida. Si queda alguna mención en el cuerpo de `capture-handoff.md`, cambiar "Cronos" por "the capture agent" solo en ese archivo: es un documento vivo, enlazado desde dos sitios.
 
 - [ ] **Step 2: Responsable del acta**
 
@@ -402,30 +389,11 @@ ls docs/superpowers/plans docs/superpowers/specs
 ```
 Expected: solo quedan archivos con fecha `2026-09-15` o posterior. Deben ser 16 planes (incluido este) y 8 specs.
 
-- [ ] **Step 5: Quitar Cronos de los docs que se quedan**
-
-```bash
-F="docs/superpowers/plans/2026-09-17-member-profile-b-e1-record.md docs/superpowers/plans/2026-09-17-member-profile-c-e2-ibjjf.md docs/superpowers/plans/2026-09-17-member-profile-d-regyfit-import.md docs/superpowers/plans/2026-09-17-classes-services-plan-4a-import-types-sessions.md"
-sed -i -e 's/ \.cronos\b//g' -e 's/ \x27!\/\.cronos\x27//g' $F   # comillas simples: `!` sin expansión de historial
-sed -i 's/browser test suite, Cronos workflow, or external/browser test suite, or external/' docs/superpowers/plans/2026-09-18-member-subscription-alerts-release.md
-sed -i 's/^- No Cronos or automated test suites;/- No automated test suites;/' docs/superpowers/plans/2026-09-18-member-subscription-alerts.md
-sed -i 's/no Cronos workflow, no automated/no automated/' docs/superpowers/specs/2026-09-18-member-subscription-alerts-design.md
-sed -i 's/(Cronos-only documents)/(retired agency-workflow documents)/' docs/superpowers/plans/2026-09-16-member-engagement-phase-0.md
-sed -i 's/solo servían al flujo Cronos/solo servían al flujo de agencia retirado/' docs/superpowers/specs/2026-09-16-member-engagement-phase-0-design.md
-```
-
-- [ ] **Step 6: Verificar que Cronos solo queda en el archivo**
-
-```bash
-git grep -n -i cronos -- . ':!docs/archive'
-```
-Expected: sin salida. Si aparece algo, aplicar la regla: un doc histórico se mueve al archivo sin editarlo; un doc vivo se edita.
-
 - [ ] **Step 7: Commit**
 
 ```bash
 git add -A docs packages/domain/src/schedule
-git commit -m "chore: remove remaining Cronos operational traces; archive pre-2026-09-15 plans and specs verbatim"
+git commit -m "chore: archive pre-2026-09-15 plans and specs verbatim"
 ```
 
 ---

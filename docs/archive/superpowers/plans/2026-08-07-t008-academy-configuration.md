@@ -1,6 +1,6 @@
 # T008 Academy Configuration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task. Cronos executes this documentation task inline; no commit is authorized.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task.
 
 **Goal:** Create a provisional academy-configuration record that separates public website facts from fictitious `(f)` placeholders and unresolved academy decisions.
 

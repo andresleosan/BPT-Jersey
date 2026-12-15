@@ -1,6 +1,6 @@
 # T013 Firestore and RTDB Data Model Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` or `superpowers:executing-plans` to implement this plan task-by-task. Cronos executes this plan inline unless the operator chooses subagents; no commit is authorized.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` or `superpowers:executing-plans` to implement this plan task-by-task.
 
 **Goal:** Convert the approved T013 design into a durable Firestore/RTDB ADR, a field-level data contract, a migration and rollback runbook, query-backed Firestore indexes, and synthetic emulator fixtures without applying production changes.
 

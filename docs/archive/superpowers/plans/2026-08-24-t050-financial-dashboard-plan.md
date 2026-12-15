@@ -15,7 +15,7 @@ memberships, invoices, and manual payments. Keep all work inside the synthetic p
 4. Add a validating Firebase web client and replace preview fixtures with loading, error, empty,
    refresh, balance, renewal, and recent-payment states.
 5. Add focused contract/service/callable/client/UI tests and a desktop/mobile Playwright flow.
-6. Run the complete Cronos self-critique gates and synchronize `tasks.md` with `Lista/Lista.js`.
+6. Run the full review and synchronize `tasks.md` with `Lista/Lista.js`.
 
 ## Non-goals
 

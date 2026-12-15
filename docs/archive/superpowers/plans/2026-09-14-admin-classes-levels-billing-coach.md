@@ -20,7 +20,7 @@
 - DESIGN.md: radius `0`, no pills, no blue accents, no emojis, no spinners, status = text + coloured left rule, buttons `min-height 3.15rem`, focus ring `3px solid #2F2483`, breakpoints in rem (`50rem` collapses to one column), `prefers-reduced-motion` respected. Exception introduced by this plan: belt colours from the level catalogue inside `.belt-bar` only (DESIGN.md §10, Task 12).
 - Existing test conventions: unit `*.test.ts(x)` beside source; Playwright `*.spec.ts` in `qa/tests/` using `installAdminFixture`; every test owns its data; an existence check is not a functioning check (LECCIONES §4).
 - Never run prettier on `tasksv2.md`. Never deploy. Never run a destructive migration. Emulator work runs in Docker (`bpt-emu:local`, `--network none`, project `demo-bpt-jersey`, `FUNCTIONS_DISCOVERY_TIMEOUT=300000`).
-- Before `typecheck`/`test:unit`/`verify:mvp` on this VPS: `git sparse-checkout add Lista Listav2 .cronos`; restore at the end with `git sparse-checkout set '/*' '!/.cronos' '!/Lista' '!/Listav2'`.
+- Before `typecheck`/`test:unit`/`verify:mvp` on this VPS: `git sparse-checkout add Lista Listav2`; restore at the end with `git sparse-checkout set '/*' '!/Lista' '!/Listav2'`.
 - Known pre-existing failures to ignore unless the diff touches them: `member-calendar.test.tsx` (real date) and `schedule-security-boundary.test.ts` (flaky under the full suite; passes alone).
 - Commit after every task with a conventional message ending in `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>` and the `Claude-Session:` line the session reminder dictates.
 
@@ -88,7 +88,7 @@ git commit -m "chore(workbench): tailnet dev origins, emulator host overrides, c
 
 ```bash
 git checkout -b feature/admin-classes-billing-levels
-git sparse-checkout add Lista Listav2 .cronos
+git sparse-checkout add Lista Listav2
 ls Listav2/Listav2.data.js
 ```
 Expected: the file exists. It stays materialised until Task 25 restores the sparse set.
@@ -4230,7 +4230,7 @@ Expected: green except the two documented pre-existing failures. Record the exac
 ```bash
 git add tasksv2.md Listav2/
 git commit -m "docs(ledger): T032V2-T039V2 and re-verification of T027V2-T031V2; board back in step"
-git sparse-checkout set '/*' '!/.cronos' '!/Lista' '!/Listav2'
+git sparse-checkout set '/*' '!/Lista' '!/Listav2'
 git status --short   # expect nothing pending
 ```
 

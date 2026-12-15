@@ -252,7 +252,6 @@ git commit -m "feat: connect members panel to staged records"
 
 **Files:**
 - Modify: `tasks.md`
-- Modify: `.cronos/gaps-detectados.md` only if a new repeated capability gap is discovered
 - Modify: `docs/data/migrations/member-pdf-import-run-2026-08-12.yaml` only with verified evidence
 
 **Interfaces:**

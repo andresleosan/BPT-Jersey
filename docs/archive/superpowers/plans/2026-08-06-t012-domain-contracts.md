@@ -1,6 +1,6 @@
 # T012 Domain Contracts Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task. Cronos executes the plan inline and must not delegate to subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement the technology-independent domain contract foundation for `@bpt-jersey/domain` with nominal IDs, module boundaries, actor context, pagination, typed results, and safe serializable errors.
 

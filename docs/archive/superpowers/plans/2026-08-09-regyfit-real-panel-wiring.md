@@ -119,7 +119,7 @@ Expected: synthetic desktop/mobile flows remain green and no restricted IP appea
 ### Task 4: Verify Staging Callable and Document Scope
 
 **Files:**
-- Modify: `docs/data/migrations/regyfit/cronos-handoff.md`
+- Modify: `docs/data/migrations/regyfit/capture-handoff.md`
 - Modify: `docs/data/migrations/regyfit/README.md`
 - Modify: `tasks.md`
 
