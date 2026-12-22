@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import HomePage from "./page";
 
-describe("public home branding", () => {
+describe("public home", () => {
   afterEach(() => {
     cleanup();
   });
@@ -21,51 +21,49 @@ describe("public home branding", () => {
     ).toBeNull();
   });
 
-  it("renders the official logo asset in the public header", () => {
+  it("renders the official logo asset as the link home", () => {
     render(<HomePage />);
 
     expect(screen.getByRole("img", { name: "BPT Jersey logo" }).getAttribute("src")).toContain(
       "bpt-jersey-logo.png",
     );
-    // Desktop (and the page without its script) keeps the logo as the plain link home.
-    const home = screen.getByRole("link", { name: "BPT Jersey home" });
-    expect(home).toHaveAttribute("href", "#top");
-    expect(within(home).getByText("BPT", { exact: true })).toBeVisible();
-    expect(within(home).getByText("Jersey", { exact: true })).toBeVisible();
-    // On phones the same logo, as a button, is the menu toggle.
-    expect(screen.getByRole("button", { name: "Open BPT Jersey menu" })).toHaveAttribute(
-      "aria-controls",
-      "primary-nav-links",
-    );
+    expect(screen.getByRole("link", { name: "BPT Jersey home" })).toHaveAttribute("href", "#top");
   });
 
-  it("uses plain British section names and anchors", () => {
+  it("points every section link at a section of the page", () => {
     render(<HomePage />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-    expect(within(nav).getByRole("link", { name: "Programmes" })).toHaveAttribute(
-      "href",
-      "#programmes",
-    );
-    expect(document.getElementById("programmes")).not.toBeNull();
+    const anchors = [...document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const anchor of anchors) {
+      expect(
+        document.getElementById(anchor.getAttribute("href")!.slice(1)),
+        anchor.href,
+      ).not.toBeNull();
+    }
     expect(screen.getByRole("heading", { name: "Who the classes are for" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Memberships and prices" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Club shop" })).toBeVisible();
-    expect(screen.getByRole("table", { name: "Weekly timetable" })).toBeVisible();
-    expect(screen.getByText("Timetable checked 26 September 2026.")).toBeVisible();
+    expect(screen.getByText(/Timetable checked 26 September 2026\./u)).toBeVisible();
   });
 
-  it("lists the addresses once and keeps the contact section to the free class", () => {
+  it("books the free class through the enrolment page", () => {
     render(<HomePage />);
 
-    expect(screen.getAllByText("Office 9, 13 Library Place")).toHaveLength(1);
+    expect(document.getElementById("hero-cta")).toHaveAttribute("href", "/enrol");
     const contact = document.getElementById("contact");
     expect(contact).not.toBeNull();
-    expect(within(contact!).queryByRole("list")).toBeNull();
-    expect(
-      within(contact!).getByText(
-        "Book a free class and a coach will help you pick the right class to start with.",
-      ),
-    ).toBeVisible();
+    expect(within(contact!).getByRole("link", { name: "Book a free class" })).toHaveAttribute(
+      "href",
+      "/enrol",
+    );
+    expect(screen.getByText(/a coach will help you pick the right class/u)).toBeVisible();
+  });
+
+  it("lists the addresses once and never advertises the administrative plan", () => {
+    render(<HomePage />);
+
+    expect(screen.getAllByText(/Office 9, 13 Library Place/u)).toHaveLength(1);
+    expect(screen.queryByText(/Transit/u)).toBeNull();
   });
 });

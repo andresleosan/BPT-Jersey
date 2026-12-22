@@ -1,5 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicCourse } from "@bpt-jersey/domain/courses";
 
@@ -16,7 +15,6 @@ vi.mock("../../lib/courses/course-public-client", () => ({
 }));
 
 import { CourseCatalogue } from "./course-catalogue";
-import { CoursePromotionBar } from "./course-promotion-bar";
 import { CourseDetail } from "./view/course-detail";
 
 const course: PublicCourse = {
@@ -90,18 +88,5 @@ describe("public course surfaces", () => {
       `/account/courses?course=${course.courseId}`,
     );
     expect(api.publicCourse).toHaveBeenCalledWith(course.courseId, expect.any(AbortSignal));
-  });
-
-  it("keeps the landing promotion pausable and links to real programme details", async () => {
-    const user = userEvent.setup();
-    render(<CoursePromotionBar />);
-
-    const pause = await screen.findByRole("button", { name: "Pause" });
-    expect(screen.getByRole("link", { name: /Guard retention workshop/u })).toHaveAttribute(
-      "href",
-      `/courses/view?course=${course.courseId}`,
-    );
-    await user.click(pause);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Play" })).toBeVisible());
   });
 });

@@ -90,7 +90,7 @@ Absolute rule: one brand purple, one brand lime, warm-grey neutrals. No blue, no
 - **Hover:** `-2px` lift on buttons; background swap on links. **Active:** return to `0` — the press is felt, not animated further.
 - **Reveal:** content mounts instantly. No staggered cascades, no scroll-triggered entrances, no perpetual loops. Skip-link slides in on focus (`translateY(-180%) → 0`, `160ms`).
 - **Performance:** only `transform` and `opacity` are animated; `scroll-behavior: smooth` with `scroll-margin-top: 7rem` for anchored targets.
-- **Exception:** The course promotion band is the only permitted perpetual motion: linear marquee, visible Pause control, pauses on hover/focus, static wrapped list under reduced motion.
+- **Exception:** the public landing (`/`) has its own motion, described in §13. Nothing on the site loops forever.
 
 ## 8. Anti-Patterns (Banned)
 
@@ -211,3 +211,35 @@ pending configuration and never follows a saved preference or browser redirect.
 Structural references, adapted to BPT rather than copied:
 [Apple payment selection](https://mobbin.com/screens/2aa48dd7-2fc0-4659-a693-58f976dbe515)
 and [Kiwi.com billing/summary separation](https://mobbin.com/screens/4a1e9bfb-8478-4a22-8cc0-8635708bf008).
+
+## 13. Public landing (`/`)
+
+The landing is the one surface with its own system, scoped under `.lp` in
+`apps/web/src/app/landing/landing.css`, so none of it reaches other routes. Everything else in
+this file still applies to every other screen.
+
+- **One idea, the belt.** A cotton belt drawn live (`belt-scene.ts`, WebGL2, no library) goes round
+  the professor in the opening, takes the rank of each coach (cloth, bar and degree are data, §10)
+  and comes back white at the end, for the reader. It is decoration for assistive technology
+  (`aria-hidden`), and the page is complete without it.
+- **Type:** Archivo (self-hosted in `public/fonts/`), one family: 112% width, 700, tight, sentence
+  case for headings, times and prices; normal width for reading. Six sizes, each at least 1.25 times
+  the one below.
+- **Colour:** BPT Purple and night for the opening, the audience, the coaches, the map and the
+  close; a cool paper ground for everything that has to be compared (courses, week, prices). Lime
+  only for the free class, the next class and the current choice.
+- **Tickets:** things you book or pay for (next class, courses, plans) are white tickets with a
+  perforation and two notches. On a course the date, the title and the price are the three things
+  read first; the rest is one size.
+- **Timetable:** the whole week on one board, white for Gi and purple for No-Gi. Filters dim what
+  does not match, so nothing moves.
+- **No underlined text:** links are buttons or whole blocks.
+- **Data stays live:** courses and coaches come from the public endpoints; timetable, sites, shop
+  and prices from `academy.ts` and the plan catalogue. The island is the public-domain Natural Earth
+  coastline.
+- **Photos keep their colours.** The professor is cut out of his published photo (600x800), enlarged
+  to twice its size for sharp screens; only the edge of the cut-out is corrected.
+- **Motion:** the belt moves when the reader does (scroll, pointer) and comes to rest; on a slow
+  machine it draws smaller and then stays still. Headings, the week and the map arrive once, the
+  shop hangs from a rail and swings once. All of it is off under `prefers-reduced-motion`, where the
+  coaches are a plain grid.

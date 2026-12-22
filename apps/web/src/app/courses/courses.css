@@ -300,8 +300,7 @@
 .course-button:focus-visible,
 .course-page a:focus-visible,
 .course-workspace a:focus-visible,
-.course-link:focus-visible,
-.course-promo button:focus-visible {
+.course-link:focus-visible {
   outline: 3px solid var(--bpt-purple);
   outline-offset: 4px;
 }
@@ -566,79 +565,6 @@
   max-width: 34rem;
 }
 
-.course-promo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 4.5rem;
-  overflow: hidden;
-  border-bottom: 2px solid var(--mat-ink);
-  background: var(--bpt-lime);
-  color: var(--mat-ink);
-}
-
-.course-promo-window {
-  min-width: 0;
-  overflow: hidden;
-  align-self: center;
-}
-
-.course-promo-track {
-  display: flex;
-  width: max-content;
-  animation: course-scroll 40s linear infinite;
-}
-
-.course-promo-group {
-  display: flex;
-  flex-shrink: 0;
-  align-items: stretch;
-}
-
-.course-promo-group a,
-.course-promo-group span {
-  display: flex;
-  flex-shrink: 0;
-  padding: 1rem 1.75rem;
-  align-items: center;
-  border-right: 1px solid var(--mat-ink);
-  color: inherit;
-  font-weight: 700;
-  line-height: 1.25;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.course-promo-group a:hover {
-  background: var(--gi-white);
-}
-
-.course-promo button {
-  min-width: 5.5rem;
-  padding: 1rem;
-  border: 0;
-  border-left: 2px solid var(--mat-ink);
-  background: var(--bpt-lime);
-  color: var(--mat-ink);
-  cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-}
-
-.course-promo button:hover {
-  background: var(--gi-white);
-}
-
-.course-promo[data-paused="true"] .course-promo-track,
-.course-promo:focus-within .course-promo-track,
-.course-promo:hover .course-promo-track {
-  animation-play-state: paused;
-}
-
-@keyframes course-scroll {
-  to {
-    transform: translateX(-50%);
-  }
-}
 
 .course-workspace {
   min-width: 0;
@@ -779,26 +705,6 @@
     transform: none;
   }
 
-  .course-promo-track {
-    width: auto;
-    animation: none;
-  }
-
-  .course-promo-group {
-    flex-wrap: wrap;
-  }
-
-  .course-promo-group a,
-  .course-promo-group span {
-    max-width: 100%;
-    border-bottom: 1px solid var(--mat-ink);
-    white-space: normal;
-  }
-
-  .course-promo-group[aria-hidden="true"],
-  .course-promo button {
-    display: none;
-  }
 }
 
 @media (max-width: 58rem) {
@@ -875,15 +781,6 @@
     display: none;
   }
 
-  .course-promo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .course-promo button {
-    min-height: 3rem;
-    border-top: 1px solid var(--mat-ink);
-    border-left: 0;
-  }
 
   .course-facts {
     grid-template-columns: minmax(0, 1fr);
