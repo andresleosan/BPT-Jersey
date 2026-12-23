@@ -7,7 +7,7 @@ import type {
   CourseRefund,
 } from "@bpt-jersey/domain/courses";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
-import { courseDate, courseMoney } from "../../../lib/courses/course-public-client";
+import { courseDate, courseMoney, coursePrice } from "../../../lib/courses/course-public-client";
 import { useCourseAction } from "../../../lib/courses/use-course-action";
 import { CourseLoading } from "../../courses/course-ui";
 import { CourseStatus } from "../../courses/course-status";
@@ -208,7 +208,7 @@ export function CourseReview({
         </div>
         <div>
           <dt>Course price</dt>
-          <dd>{courseMoney(e.priceMinor)}</dd>
+          <dd>{coursePrice(e.priceMinor)}</dd>
         </div>
         <div>
           <dt>Date of birth</dt>

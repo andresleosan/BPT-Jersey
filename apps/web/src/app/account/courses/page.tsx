@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { CourseEnrolment, CoursePage } from "@bpt-jersey/domain/courses";
 import { CourseSessionGate, type CourseSession } from "../../../lib/courses/course-session";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
-import { courseDate, courseMoney } from "../../../lib/courses/course-public-client";
+import { courseDate, coursePrice } from "../../../lib/courses/course-public-client";
 import { useCourseNotices } from "../../../lib/courses/use-course-notices";
 import { CourseLoading } from "../../courses/course-ui";
 import { CourseCatalogue } from "../../courses/course-catalogue";
@@ -159,7 +159,7 @@ function MyCourses({ session }: { session: CourseSession }) {
                   <p>
                     <CourseStatus status={e.status} />
                   </p>
-                  <p>{courseMoney(e.priceMinor)}</p>
+                  <p>{coursePrice(e.priceMinor)}</p>
                   <p className="course-meta">Requested {courseDate(e.createdAt)}</p>
                 </div>
                 <button

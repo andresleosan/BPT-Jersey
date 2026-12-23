@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { parsePaymentInstructionsRecord } from "@bpt-jersey/domain/finance";
-import { reserveCourseSchema, courseMutationSchema, isCourseAgeEligible, type Course, type CourseEnrolment, type CourseMutation, type ReserveCourseInput } from "@bpt-jersey/domain/courses";
+import { reserveCourseSchema, courseMutationSchema, isCourseAgeEligible, isCourseIncluded, type Course, type CourseEnrolment, type CourseMutation, type ReserveCourseInput } from "@bpt-jersey/domain/courses";
 import { requireCourseApplicant } from "./course-authorization.js";
 import { resolveCourseParticipantInTransaction } from "./course-participants.js";
-import { advanceCourseCapacity, courseLocalDate, nextCourseSession, writeCourseSeats } from "./course-capacity.js";
+import { advanceCourseCapacity, courseLocalDate, hasLiveMembership, includedCourseRefusal, nextCourseSession, writeCourseSeats } from "./course-capacity.js";
 import { readCourseRateLimit } from "./course-rate-limits.js";
-import { assertCourseActorLive, assertCourseRevision, courseCollection, courseData, courseFailure, courseHash, courseOperation, operationResult, saveOperation, type CourseActor } from "./course-store.js";
+import { appendCourseNotice, assertCourseActorLive, assertCourseRevision, courseCollection, courseData, courseFailure, courseHash, courseOperation, newCourseJob, operationResult, saveOperation, type CourseActor } from "./course-store.js";
 
 const closed = new Set(["expired", "rejected", "cancelled"]);
 async function createCourseEnrolment(db: Firestore, actor: CourseActor, value: ReserveCourseInput, waitlist: boolean): Promise<CourseEnrolment> {
@@ -39,11 +39,20 @@ async function createCourseEnrolment(db: Firestore, actor: CourseActor, value: R
     if (features.data()?.coursesEnabled !== true) courseFailure("unavailable", "New course enrolments are currently closed.");
     if (course.status !== "published") courseFailure("conflict", "This course is not open for enrolment.");
     assertCourseRevision(course.revision, input.courseRevision);
+    const included = isCourseIncluded(course);
     const instructions = parsePaymentInstructionsRecord(bank.data());
-    if (!instructions.ok || instructions.value.academyId !== actor.academyId || !instructions.value.accountNumber || !instructions.value.sortCode || !instructions.value.accountName) courseFailure("payment_instructions_missing", "Payment details are not available. Contact the office.");
+    if (!included && (!instructions.ok || instructions.value.academyId !== actor.academyId || !instructions.value.accountNumber || !instructions.value.sortCode || !instructions.value.accountName)) courseFailure("payment_instructions_missing", "Payment details are not available. Contact the office.");
     const session = await nextCourseSession(db, tx, course, now);
     if (!session) courseFailure("no_future_session", "This course has no remaining sessions.");
     if (!isCourseAgeEligible(course, participant.dateOfBirth, courseLocalDate(session.startAt))) courseFailure("age_ineligible", "The participant is outside the age range for the next session.");
+    const studentLockRef = included && participant.studentId ? courseCollection(db, actor.academyId, "courseParticipantLocks").doc(courseHash(input.courseId, `student:${participant.studentId}`)) : null;
+    if (included) {
+      if (!studentLockRef || !(await hasLiveMembership(db, tx, actor.academyId, participant.studentId, now))) courseFailure("conflict", includedCourseRefusal);
+      const otherId = (await tx.get(studentLockRef)).data()?.enrolmentId;
+      if (otherId && !closed.has(courseData<CourseEnrolment>(await tx.get(courseCollection(db, actor.academyId, "courseEnrolments").doc(String(otherId)))).status)) courseFailure("conflict", "The participant already has an enrolment. Contact the office.");
+    }
+    // Included with membership: nothing to pay or review, so the place is approved at once.
+    const approved = included && !waitlist;
     const queue = await tx.get(courseCollection(db, actor.academyId, "courseEnrolments").where("courseId", "==", input.courseId).where("status", "==", "waitlisted").orderBy("queuedAt").orderBy("enrolmentId").limit(1));
     const unavailable = course.committedSeats >= course.capacity || !queue.empty;
     if (!waitlist && unavailable) courseFailure("full", "All places are reserved. You can join the unpaid waitlist.");
@@ -55,11 +64,16 @@ async function createCourseEnrolment(db: Firestore, actor: CourseActor, value: R
     if (mine.docs.filter(doc => (doc.data().seatCommitted === true && ["held", "offered", "correction"].includes(String(doc.data().status))) || doc.data().status === "waitlisted").length >= 4)
       courseFailure("conflict", "You already hold 4 unpaid places or waitlist entries on this course. Pay or cancel one, or contact the office.");
     const consumeLimit = await readCourseRateLimit(db, tx, actor.academyId, actor.uid, "reserve", Date.parse(now));
-    const enrolment: CourseEnrolment = {enrolmentId, academyId: actor.academyId, courseId: input.courseId, applicantUid: actor.uid, participant: participant.participant, participantKey: participant.participantKey, studentId: participant.studentId, status: waitlist ? "waitlisted" : "held", revision: 1, priceMinor: course.priceMinor, currency: "GBP", courseRevision: course.revision, acceptedTerms: course.cancellationTerms, acceptedAt: now, transferReference: `BPT${enrolmentId.replaceAll("-", "").slice(0, 15).toUpperCase()}`, reference: "", proofId: null, expiresAt: waitlist ? null : new Date(Date.parse(now) + 86_400_000).toISOString(), submittedAt: null, approvedAt: null, accessFrom: null, queuedAt: waitlist ? now : null, decisionReason: null, createdAt: now, updatedAt: now, seatCommitted: !waitlist, receivedMinor: 0, refundedMinor: 0, pendingRefundMinor: 0};
+    const enrolment: CourseEnrolment = {enrolmentId, academyId: actor.academyId, courseId: input.courseId, applicantUid: actor.uid, participant: participant.participant, participantKey: participant.participantKey, studentId: participant.studentId, status: waitlist ? "waitlisted" : approved ? "approved" : "held", revision: 1, priceMinor: course.priceMinor, currency: "GBP", courseRevision: course.revision, acceptedTerms: course.cancellationTerms, acceptedAt: now, transferReference: `BPT${enrolmentId.replaceAll("-", "").slice(0, 15).toUpperCase()}`, reference: "", proofId: null, expiresAt: waitlist || approved ? null : new Date(Date.parse(now) + 86_400_000).toISOString(), submittedAt: null, approvedAt: approved ? now : null, accessFrom: approved ? now : null, queuedAt: waitlist ? now : null, decisionReason: null, createdAt: now, updatedAt: now, seatCommitted: !waitlist, receivedMinor: 0, refundedMinor: 0, pendingRefundMinor: 0};
     consumeLimit();
     if (participant.participant.kind === "candidate") tx.update(courseCollection(db, actor.academyId, "courseCandidates").doc(participant.participant.candidateId), {frozen: true});
     tx.create(courseCollection(db, actor.academyId, "courseEnrolments").doc(enrolmentId), enrolment);
-    tx.set(lockRef, {enrolmentId, participantKey: participant.participantKey});
+    for (const ref of [lockRef, studentLockRef]) if (ref) tx.set(ref, {enrolmentId, participantKey: participant.participantKey});
+    if (approved) {
+      const job = newCourseJob(course, "project_enrolment", enrolmentId, enrolment.revision);
+      tx.set(courseCollection(db, actor.academyId, "courseJobs").doc(job.jobId), job);
+      appendCourseNotice(tx, db, actor.academyId, {eventId: `approved:${enrolmentId}`, recipientUid: actor.uid, courseId: input.courseId, enrolmentId, kind: "approved", title: "You're enrolled", message: "This is included with your membership. All remaining sessions are included in your calendar.", href: "/account/courses", createdAt: now});
+    }
     writeCourseSeats(db, tx, course, waitlist ? 0 : 1, now);
     saveOperation(tx, db, actor, action, input.requestId, input, enrolment);
     return enrolment;

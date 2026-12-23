@@ -629,6 +629,9 @@
   letter-spacing: 0.01em;
   font-weight: 700;
 }
+.lp .ticket-price[data-included] b {
+  font-size: 2.5rem;
+}
 .lp .ticket-price span {
   color: var(--ink-soft);
 }

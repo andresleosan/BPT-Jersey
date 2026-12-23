@@ -118,7 +118,9 @@ export function CourseEnrolForm({
       },
       course.availability === "waitlist"
         ? "You have joined the waitlist."
-        : "Place reserved. Send your payment evidence within 24 hours.",
+        : course.priceMinor === 0
+          ? "You are enrolled. It is included with your membership."
+          : "Place reserved. Send your payment evidence within 24 hours.",
     );
     if (result) onEnrolled(result);
     else {
@@ -145,7 +147,7 @@ export function CourseEnrolForm({
           Back to my requests
         </button>
       </div>
-      <CourseEnrolmentSteps />
+      <CourseEnrolmentSteps included={course?.priceMinor === 0} />
       {(error || action.error) && (
         <p className="course-error" role="alert">
           {error || action.error}
@@ -160,11 +162,16 @@ export function CourseEnrolForm({
       {course && (
         <>
           <p>
-            {courseMoney(course.priceMinor)} for the programme. Ages {course.minAge}
+            {course.priceMinor === 0
+              ? "Included with membership, at no extra cost."
+              : `${courseMoney(course.priceMinor)} for the programme.`}{" "}
+            Ages {course.minAge}
             {course.maxAge === null ? "+" : `-${course.maxAge}`}
           </p>
           <p>
-            Joining now covers the remaining sessions at the full course price.{" "}
+            {course.priceMinor === 0
+              ? "You need an active membership. Joining now covers the remaining sessions."
+              : "Joining now covers the remaining sessions at the full course price."}{" "}
             <a href={`/courses/view?course=${courseId}`}>Review all dates and course details</a>.
           </p>
           <label>
@@ -275,7 +282,9 @@ export function CourseEnrolForm({
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}
             />
-            I accept these terms and the one-time course price.
+            {course.priceMinor === 0
+              ? "I accept these terms."
+              : "I accept these terms and the one-time course price."}
           </label>
           <button
             className="course-button"
@@ -287,8 +296,12 @@ export function CourseEnrolForm({
             {action.busy
               ? "Submitting…"
               : course.availability === "waitlist"
-                ? "Join waitlist, no payment yet"
-                : "Reserve my place"}
+                ? course.priceMinor === 0
+                  ? "Join waitlist"
+                  : "Join waitlist, no payment yet"
+                : course.priceMinor === 0
+                  ? "Enrol now"
+                  : "Reserve my place"}
           </button>
         </>
       )}

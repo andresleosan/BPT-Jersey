@@ -156,10 +156,11 @@ export function CoursePaymentPanel({
   const approved = ["approved", "withdrawal_requested"].includes(e.status);
   const accepts =
     ["held", "offered", "correction", "expired", "rejected", "cancelled"].includes(e.status) &&
-    e.receivedMinor === 0;
+    e.receivedMinor === 0 &&
+    e.priceMinor > 0;
   return (
     <section className="course-panel course-payment-panel">
-      <CourseEnrolmentSteps status={e.status} />
+      <CourseEnrolmentSteps status={e.status} included={e.priceMinor === 0} />
       <div className="course-panel-heading">
         <h2>{detail.courseTitle}</h2>
         <button className="course-link" onClick={onClose}>
@@ -173,7 +174,7 @@ export function CoursePaymentPanel({
       <p>
         <CourseStatus status={e.status} />
       </p>
-      <CourseNextStep status={e.status} />
+      <CourseNextStep status={e.status} included={e.priceMinor === 0} />
       {(error || action.error) && (
         <p role="alert" className="course-error">
           {error || action.error}
@@ -213,7 +214,7 @@ export function CoursePaymentPanel({
           disabled={action.busy}
         />
       ) : null}
-      {bank && paymentMethod === "bank_transfer" && (
+      {bank && e.priceMinor > 0 && paymentMethod === "bank_transfer" && (
         <section className="course-bank-details">
           <h3>Bank transfer details</h3>
           <p>

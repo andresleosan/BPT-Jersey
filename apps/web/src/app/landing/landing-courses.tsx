@@ -150,9 +150,9 @@ export function LandingCourses() {
                 </dl>
               </div>
               <div className="ticket-stub">
-                <p className="ticket-price">
-                  <b>{price(course.priceMinor)}</b>
-                  <span>One payment</span>
+                <p className="ticket-price" data-included={course.priceMinor === 0 || undefined}>
+                  <b>{course.priceMinor === 0 ? "Included" : price(course.priceMinor)}</b>
+                  <span>{course.priceMinor === 0 ? "with membership" : "One payment"}</span>
                 </p>
                 <p className="ticket-state" data-state={course.availability}>
                   {availabilityLabel(course)}

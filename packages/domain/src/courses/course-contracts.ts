@@ -24,7 +24,7 @@ export const courseDraftSchema = z.strictObject({
     z.strictObject({kind: z.literal("guest"), name: courseLabel(160)}),
   ]),
   locationId: courseRecordIdSchema, minAge: z.number().int().min(0).max(120),
-  maxAge: z.number().int().min(0).max(120).nullable(), priceMinor: positive, capacity: positive,
+  maxAge: z.number().int().min(0).max(120).nullable(), priceMinor: positive.or(z.literal(0)), capacity: positive,
   cancellationTerms: z.string().trim().min(1).max(6000),
   startsOn: z.iso.date(), startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
   endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u), sessionCount: positive,
@@ -45,6 +45,8 @@ export const courseDraftSchema = z.strictObject({
   }
 });
 export type CourseDraft = z.infer<typeof courseDraftSchema>;
+/** £0 means the course comes with the membership: no payment, no payment review. */
+export const isCourseIncluded = (value: {priceMinor: number}): boolean => value.priceMinor === 0;
 export type Instructor = CourseDraft["instructor"];
 export type CourseStatus = "draft" | "published" | "completed" | "cancelled";
 export type Course = CourseDraft & {

@@ -78,8 +78,23 @@ const nextSteps: Record<EnrolmentStatus, readonly [string, string]> = {
   ],
 };
 
-export function CourseNextStep({ status }: { status: EnrolmentStatus }) {
-  const [title, description] = nextSteps[status];
+/** Courses included with membership have no payment to send or review. */
+const includedSteps: Partial<Record<EnrolmentStatus, readonly [string, string]>> = {
+  waitlisted: [
+    "Wait for a place",
+    "If a place becomes available, you are enrolled automatically. There is nothing to pay.",
+  ],
+  cancelled: ["This request is closed", "Contact the academy if you need help."],
+};
+
+export function CourseNextStep({
+  status,
+  included = false,
+}: {
+  status: EnrolmentStatus;
+  included?: boolean;
+}) {
+  const [title, description] = (included && includedSteps[status]) || nextSteps[status];
   return (
     <aside className="course-next-step" aria-label="Next step">
       <strong>{title}</strong>
@@ -88,7 +103,14 @@ export function CourseNextStep({ status }: { status: EnrolmentStatus }) {
   );
 }
 
-export function CourseEnrolmentSteps({ status }: { status?: EnrolmentStatus }) {
+export function CourseEnrolmentSteps({
+  status,
+  included = false,
+}: {
+  status?: EnrolmentStatus;
+  included?: boolean;
+}) {
+  if (included) return null;
   const current = !status
     ? 0
     : ["held", "offered", "correction"].includes(status)

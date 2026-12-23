@@ -29,6 +29,7 @@ export function CourseEditor({
       endTime: course?.endTime ?? "16:00",
     }]).map((slot, key) => ({...slot, key})),
   );
+  const [included, setIncluded] = useState(course?.priceMinor === 0);
   const nextSlotKey = useRef(slots.length);
   function changeSlot(key: number, patch: Partial<CourseWeeklySlot>) {
     setSlots(current => current.map(slot => slot.key === key ? {...slot, ...patch} : slot));
@@ -339,7 +340,7 @@ export function CourseEditor({
           <legend>Places and payment</legend>
           <p className="course-fieldset-help">
             One bank transfer covers the programme. The office reviews each payment before approving
-            enrolment.
+            enrolment. Set the price to 0 to include it with membership.
           </p>
           <div className="course-form-grid">
             <label>
@@ -347,11 +348,18 @@ export function CourseEditor({
               <input
                 name="price"
                 type="number"
-                min="0.01"
+                min="0"
                 step="0.01"
                 defaultValue={course ? course.priceMinor / 100 : ""}
+                onChange={(event) => setIncluded(event.target.valueAsNumber === 0)}
                 required
               />
+              {included && (
+                <span className="course-meta" role="status">
+                  Included with membership. No payment: members with an active plan are enrolled at
+                  once.
+                </span>
+              )}
             </label>
             <label>
               Places

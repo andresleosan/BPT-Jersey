@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Course, CourseEnrolment, CourseJob, CoursePage } from "@bpt-jersey/domain/courses";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
-import { courseDate, courseMoney } from "../../../lib/courses/course-public-client";
+import { courseDate, coursePrice } from "../../../lib/courses/course-public-client";
 import { useCourseAction } from "../../../lib/courses/use-course-action";
 import { AdminSectionHeader } from "../admin-ui";
 import { CourseLoading, CourseProgrammeStatus } from "../../courses/course-ui";
@@ -302,7 +302,7 @@ export default function AdminCoursesPage() {
               </div>
               <div>
                 <dt>One-time price</dt>
-                <dd>{courseMoney(selected.priceMinor)}</dd>
+                <dd>{coursePrice(selected.priceMinor)}</dd>
               </div>
               <div>
                 <dt>Places committed</dt>
@@ -403,7 +403,7 @@ export default function AdminCoursesPage() {
                       </div>
                       <div>
                         <dt>One payment</dt>
-                        <dd>{courseMoney(c.priceMinor)}</dd>
+                        <dd>{coursePrice(c.priceMinor)}</dd>
                       </div>
                       <div>
                         <dt>Places committed</dt>
@@ -483,7 +483,7 @@ export default function AdminCoursesPage() {
                   <h3 className="course-reference">
                     {e.reference || `Request ${e.enrolmentId.slice(0, 8)}`}
                   </h3>
-                  <p>{courseMoney(e.priceMinor)}</p>
+                  <p>{coursePrice(e.priceMinor)}</p>
                   <p className="course-meta">
                     {Number.isFinite(Date.parse(e.submittedAt ?? e.createdAt))
                       ? `Submitted ${courseDate(e.submittedAt ?? e.createdAt)}`

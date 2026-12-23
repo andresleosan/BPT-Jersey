@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CoursePage, PublicCourse } from "@bpt-jersey/domain/courses";
 
-import { courseDate, courseMoney, publicCourses } from "../../lib/courses/course-public-client";
+import { courseDate, coursePrice, publicCourses } from "../../lib/courses/course-public-client";
 
 function participantAges(course: PublicCourse): string {
   return course.maxAge === null ? `${course.minAge}+` : `${course.minAge}-${course.maxAge}`;
@@ -131,8 +131,8 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
 
               <div className="course-row-action">
                 <p className="course-availability">{courseAvailability(course)}</p>
-                <p className="course-price">{courseMoney(course.priceMinor)}</p>
-                <p className="course-meta">One payment</p>
+                <p className="course-price">{coursePrice(course.priceMinor)}</p>
+                <p className="course-meta">{course.priceMinor === 0 ? "No extra cost" : "One payment"}</p>
                 {onChoose ? (
                   course.availability === "closed" ? null : (
                     <button

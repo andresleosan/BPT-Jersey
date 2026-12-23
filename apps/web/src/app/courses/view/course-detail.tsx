@@ -5,7 +5,7 @@ import type { CoursePage, PublicCourse } from "@bpt-jersey/domain/courses";
 
 import {
   courseDate,
-  courseMoney,
+  coursePrice,
   publicCourse,
   publicCourseSlots,
   type PublicCourseSlot,
@@ -133,7 +133,7 @@ export function CourseDetail() {
             <h2 id="course-dates-title">Programme dates</h2>
             <p className="course-prose">
               Times use Jersey local time. Joining after the programme starts covers the remaining
-              dates at the full course price.
+              dates{course.priceMinor === 0 ? "" : " at the full course price"}.
             </p>
             <ol className="course-slots">
               {slots?.items.map((slot) => (
@@ -165,8 +165,12 @@ export function CourseDetail() {
 
         <aside className="course-summary" aria-label="Course summary">
           <p className="course-summary-label">Programme fee</p>
-          <p className="course-price">{courseMoney(course.priceMinor)}</p>
-          <p>One payment for this course</p>
+          <p className="course-price">{coursePrice(course.priceMinor)}</p>
+          <p>
+            {course.priceMinor === 0
+              ? "Members enrol at no extra cost"
+              : "One payment for this course"}
+          </p>
           <dl className="course-facts">
             <div>
               <dt>Sessions</dt>
