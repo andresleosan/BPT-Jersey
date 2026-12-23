@@ -142,6 +142,12 @@ void main() {
   vec3 srgb = pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));
   float alpha = mix(1.0, 1.0 - body, back);
   color = vec4(srgb * alpha, alpha);
+  // On the soft rim of a cut-out the canvas lies over the photo, and letting the photo through would
+  // let the page through with it. So the rim is composed here: the subject over the cotton.
+  if (uMode > 0.5 && uMode < 1.5 && back > 0.99 && body > 0.0 && body < 0.98) {
+    vec4 rim = texture(uCutout, (px - uBox.xy) / uBox.zw);
+    color = vec4(rim.rgb + srgb * (1.0 - rim.a), 1.0);
+  }
 }`;
 
 function linear(hex: string): [number, number, number] {
@@ -275,6 +281,10 @@ export class BeltScene {
       () => canvas.removeEventListener("webglcontextlost", onLost),
     );
     this.measure();
+    // The photo is still walking in when the scene starts, and a transform tells no observer.
+    void Promise.allSettled(options.subject?.getAnimations().map((a) => a.finished) ?? []).then(
+      () => this.measure(),
+    );
   }
 
   dispose() {
@@ -370,10 +380,9 @@ export class BeltScene {
     this.frame = busy && this.visible ? requestAnimationFrame(this.tick) : 0;
   };
 
-  private measure() {
-    const { canvas, gl, options } = this;
-    const stage = canvas.getBoundingClientRect();
-    if (!stage.width || !stage.height) return;
+  /** Reads where the subject is right now, and lays the path of the belt round it. */
+  private place(stage: DOMRect) {
+    const { options } = this;
     const box = options.subject?.getBoundingClientRect();
     this.layout = {
       w: stage.width,
@@ -382,14 +391,21 @@ export class BeltScene {
         ? { x: box.left - stage.left, y: box.top - stage.top, w: box.width, h: box.height }
         : null,
     };
+    this.knots = options.knots(this.layout);
+    this.beltWidth = options.width(this.layout);
+  }
+
+  private measure() {
+    const { canvas, gl } = this;
+    const stage = canvas.getBoundingClientRect();
+    if (!stage.width || !stage.height) return;
+    this.place(stage);
     // Sharp up to 2x, within about four million pixels a frame.
     const budget = Math.sqrt(4e6 / (stage.width * stage.height));
     this.ratio = Math.min(2, budget, window.devicePixelRatio || 1) * this.quality;
     canvas.width = Math.round(stage.width * this.ratio);
     canvas.height = Math.round(stage.height * this.ratio);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    this.knots = options.knots(this.layout);
-    this.beltWidth = options.width(this.layout);
     if (this.visible && !this.frame) this.draw();
   }
 
@@ -598,6 +614,8 @@ export class BeltScene {
   }
 
   private draw() {
+    // The mask has to sit on the photo exactly, also while the photo moves.
+    if (this.options.cutout) this.place(this.canvas.getBoundingClientRect());
     const { gl, layout, from, to, options } = this;
     if (this.knots.length < 4 || gl.isContextLost()) return;
     const front = this.build();
