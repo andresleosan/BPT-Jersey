@@ -6,9 +6,11 @@ import * as logger from "firebase-functions/logger";
 import type { ExternalDeliveryProvider } from "../delivery/delivery-service.js";
 import { renderPaymentReminderEmail } from "./payment-reminder-emails.js";
 
-export const sesSecrets = ["SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY"].map((name) =>
-  defineSecret(name),
-);
+// Only the modes that send email need them: a declared secret that does not exist blocks every
+// functions deploy, reminders or not.
+export const sesSecrets = ["test", "live"].includes(process.env.REMINDER_MODE ?? "")
+  ? ["SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY"].map((name) => defineSecret(name))
+  : [];
 
 export type SesSend = (input: SendEmailCommandInput) => Promise<{ MessageId?: string }>;
 

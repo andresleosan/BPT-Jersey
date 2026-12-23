@@ -14,7 +14,11 @@ const endpoints = {
   test: { origin: "https://sandbox.citypay.com", name: "citypay-sandbox", approvalCode: "001" },
   live: { origin: "https://api.citypay.com", name: "citypay", approvalCode: "000" },
 } as const;
-export const cityPayLiveLicence = defineSecret("CITYPAY_LIVE_LICENCE_KEY");
+// Declared only once CityPay is configured: a declared secret that does not exist blocks every
+// functions deploy, payments or not.
+export const cityPayLiveSecrets = process.env.CITYPAY_LIVE_ACADEMY_ID
+  ? [defineSecret("CITYPAY_LIVE_LICENCE_KEY")]
+  : [];
 const checkoutReference = z.string().regex(/^checkout-[0-9a-f]{40}$/u);
 const minorAmount = z.number().int().positive().max(100_000_000);
 const merchantId = z.number().int().positive();
@@ -319,7 +323,7 @@ export function configuredCityPayLive(
   const config = providerConfig.safeParse({
     academyId: process.env.CITYPAY_LIVE_ACADEMY_ID,
     clientId: process.env.CITYPAY_LIVE_CLIENT_ID,
-    licenceKey: cityPayLiveLicence.value(),
+    licenceKey: process.env.CITYPAY_LIVE_LICENCE_KEY,
     merchantId: Number(process.env.CITYPAY_LIVE_MERCHANT_ID),
     postbackUrl: process.env.CITYPAY_LIVE_POSTBACK_URL,
   });

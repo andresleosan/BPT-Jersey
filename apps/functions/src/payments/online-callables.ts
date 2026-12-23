@@ -4,7 +4,7 @@ import type { CheckoutRecord } from "@bpt-jersey/domain/payments";
 import { onCallWithFreshAppCheck } from "../auth/app-check.js";
 import { browserAdminCallableOptions } from "../auth/callable-options.js";
 import { financeCallableServices } from "../finance/finance-callables.js";
-import { cityPayLiveLicence, getOnlinePaymentProvider } from "./online-provider.js";
+import { cityPayLiveSecrets, getOnlinePaymentProvider } from "./online-provider.js";
 import { CityPayVerificationUnavailable } from "./citypay-sandbox.js";
 import {
   listOnlineCheckouts,
@@ -15,7 +15,7 @@ import {
 } from "./online-checkout.js";
 
 const options = { ...browserAdminCallableOptions, consumeAppCheckToken: true };
-const providerOptions = { ...options, secrets: [cityPayLiveLicence] };
+const providerOptions = { ...options, secrets: cityPayLiveSecrets };
 
 function publicCheckout(
   record: CheckoutRecord,
@@ -74,7 +74,7 @@ export const refreshPaymentCheckout = onCallWithFreshAppCheck(providerOptions, a
 
 /** Record provider-authenticated notifications independently of customer checkout availability. */
 export const onlinePaymentWebhook = onRequest(
-  { cors: false, invoker: "public", timeoutSeconds: 60, secrets: [cityPayLiveLicence] },
+  { cors: false, invoker: "public", timeoutSeconds: 60, secrets: cityPayLiveSecrets },
   async (request, response) => {
     if (request.method !== "POST") {
       response.set("Allow", "POST").status(405).end();

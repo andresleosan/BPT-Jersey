@@ -5,7 +5,7 @@ import type {
   VerifiedPaymentEvent,
 } from "@bpt-jersey/domain/payments";
 import { configuredCityPayLive, configuredCityPaySandbox } from "./citypay-sandbox.js";
-export { cityPayLiveLicence } from "./citypay-sandbox.js";
+export { cityPayLiveSecrets } from "./citypay-sandbox.js";
 
 export type PaymentCheckoutInspection =
   | { status: "pending" | "cancelled" | "expired" }
