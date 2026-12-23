@@ -24,12 +24,13 @@ export const courseDraftSchema = z.strictObject({
     z.strictObject({kind: z.literal("guest"), name: courseLabel(160)}),
   ]),
   locationId: courseRecordIdSchema, minAge: z.number().int().min(0).max(120),
-  maxAge: z.number().int().min(0).max(120).nullable(), priceMinor: positive.or(z.literal(0)), capacity: positive,
+  maxAge: z.number().int().min(0).max(120).nullable(), priceMinor: positive.or(z.literal(0)), openToAll: z.literal(true).optional(), capacity: positive,
   cancellationTerms: z.string().trim().min(1).max(6000),
   startsOn: z.iso.date(), startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
   endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u), sessionCount: positive,
   weeklySchedule: z.strictObject({weeks: positive, slots: z.array(courseWeeklySlotSchema).min(1).max(28)}).optional(),
 }).superRefine((v, ctx) => {
+  if (v.openToAll && v.priceMinor !== 0) ctx.addIssue({code: "custom", path: ["openToAll"], message: "Only a course priced at 0 can be completely free."});
   if (v.endTime <= v.startTime) ctx.addIssue({code: "custom", path: ["endTime"], message: "Finish after the start on the same day."});
   if (v.maxAge !== null && v.maxAge < v.minAge) ctx.addIssue({code: "custom", path: ["maxAge"], message: "Maximum age must not be below minimum age."});
   if (v.weeklySchedule) {
@@ -45,8 +46,11 @@ export const courseDraftSchema = z.strictObject({
   }
 });
 export type CourseDraft = z.infer<typeof courseDraftSchema>;
-/** £0 means the course comes with the membership: no payment, no payment review. */
-export const isCourseIncluded = (value: {priceMinor: number}): boolean => value.priceMinor === 0;
+type CoursePriceTerms = {priceMinor: number; openToAll?: true | undefined};
+/** £0 needs a live membership unless the office opened the course to everyone. */
+export const isCourseIncluded = (value: CoursePriceTerms): boolean => value.priceMinor === 0 && value.openToAll !== true;
+/** Completely free: no payment and no membership. */
+export const isCourseFree = (value: CoursePriceTerms): boolean => value.priceMinor === 0 && value.openToAll === true;
 export type Instructor = CourseDraft["instructor"];
 export type CourseStatus = "draft" | "published" | "completed" | "cancelled";
 export type Course = CourseDraft & {
@@ -57,7 +61,7 @@ export type Course = CourseDraft & {
 };
 export type CourseSlot = {sessionId: string; courseId: string; ordinal: number; startAt: string; endAt: string};
 export type CoursePage<T> = {items: T[]; cursor: string | null};
-export type PublicCourse = Pick<Course, "courseId" | "revision" | "kind" | "title" | "description" | "techniques" | "minAge" | "maxAge" | "priceMinor" | "currency" | "sessionCount" | "nextSessionAt" | "cancellationTerms" | "timezone"> & {
+export type PublicCourse = Pick<Course, "courseId" | "revision" | "kind" | "title" | "description" | "techniques" | "minAge" | "maxAge" | "priceMinor" | "openToAll" | "currency" | "sessionCount" | "nextSessionAt" | "cancellationTerms" | "timezone"> & {
   instructorName: string; locationName: string; status: "published" | "completed";
   availability: "available" | "waitlist" | "closed";
 };

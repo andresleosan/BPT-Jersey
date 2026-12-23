@@ -14,7 +14,7 @@ export type EnrolmentStatus = typeof enrolmentStatuses[number];
 export type CourseEnrolment = {
   enrolmentId: string; academyId: string; courseId: string; applicantUid: string;
   participant: ParticipantRef; participantKey: string; studentId: string | null;
-  status: EnrolmentStatus; revision: number; priceMinor: number; currency: "GBP";
+  status: EnrolmentStatus; revision: number; priceMinor: number; openToAll?: true; currency: "GBP";
   courseRevision: number; acceptedTerms: string; acceptedAt: string; reference: string; transferReference?: string;
   proofId: string | null; expiresAt: string | null; submittedAt: string | null;
   approvedAt: string | null; accessFrom: string | null; accessUntil?: string | null; queuedAt: string | null;

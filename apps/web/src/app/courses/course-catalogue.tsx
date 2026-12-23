@@ -131,8 +131,8 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
 
               <div className="course-row-action">
                 <p className="course-availability">{courseAvailability(course)}</p>
-                <p className="course-price">{coursePrice(course.priceMinor)}</p>
-                <p className="course-meta">{course.priceMinor === 0 ? "No extra cost" : "One payment"}</p>
+                <p className="course-price">{coursePrice(course)}</p>
+                <p className="course-meta">{course.openToAll ? "No membership needed" : course.priceMinor === 0 ? "No extra cost" : "One payment"}</p>
                 {onChoose ? (
                   course.availability === "closed" ? null : (
                     <button

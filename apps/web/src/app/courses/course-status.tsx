@@ -17,8 +17,12 @@ const presentation: Record<
   offered: ["Place offered", "attention"],
 };
 
-export function CourseStatus({ status }: Readonly<{ status: EnrolmentStatus }>) {
-  const [label, tone] = presentation[status];
+export function CourseStatus({
+  status,
+  noPayment = false,
+}: Readonly<{ status: EnrolmentStatus; noPayment?: boolean }>) {
+  const [text, tone] = presentation[status];
+  const label = noPayment && status === "review" ? "Awaiting confirmation" : text;
   return (
     <span className="course-status" data-tone={tone}>
       {label}

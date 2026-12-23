@@ -172,7 +172,7 @@ export function CoursePaymentPanel({
       </div>
       <p>{detail.participant.fullName}</p>
       <p>
-        <CourseStatus status={e.status} />
+        <CourseStatus status={e.status} noPayment={e.priceMinor === 0} />
       </p>
       <CourseNextStep status={e.status} included={e.priceMinor === 0} />
       {(error || action.error) && (
@@ -372,9 +372,10 @@ export function CoursePaymentPanel({
           )}
         </section>
       )}
-      {["held", "offered", "correction", "waitlisted"].includes(e.status) && (
+      {(["held", "offered", "correction", "waitlisted"].includes(e.status) ||
+        (e.priceMinor === 0 && e.status === "review")) && (
         <button className="course-link" disabled={action.busy} onClick={() => void cancel(false)}>
-          Cancel this unpaid reservation
+          {e.priceMinor === 0 ? "Cancel this request" : "Cancel this unpaid reservation"}
         </button>
       )}
       {e.status === "approved" && (

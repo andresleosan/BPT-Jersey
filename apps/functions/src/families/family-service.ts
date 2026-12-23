@@ -1,5 +1,6 @@
 import { memberAccessInStoreTransaction } from "../members/member-access-service.js";
 import { dateKeyInJersey } from "@bpt-jersey/domain/schedule/member-calendar";
+import { awaitsCourseApproval, type CourseEnrolment } from "@bpt-jersey/domain/courses";
 import { memberAgeOn } from "@bpt-jersey/domain/members/access";
 import { signedGuardianState, guardianRelationshipVersion, prepareChildGuardianChange, eighteenthBirthday } from "../members/member-guardian-state.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
@@ -1027,7 +1028,7 @@ export function createFamilyStore(dependencies: FamilyStoreDependencies): Family
         }
         if (input.courseEnrolmentId) {
           const courseRequest = readDocumentSnapshot(await transaction.get(dependencies.firestore.doc(`academies/${academyId}/courseEnrolments/${pathSegment(input.courseEnrolmentId, "course enrolment")}`))).data();
-          if (!courseRequest || courseRequest.applicantUid !== tutorUserId || !courseRequest.proofId || !["review", "expired", "rejected", "cancelled"].includes(String(courseRequest.status))) throw new FamilyStoreError("precondition", "Course identity request is unavailable");
+          if (!courseRequest || courseRequest.applicantUid !== tutorUserId || !awaitsCourseApproval(courseRequest as CourseEnrolment)) throw new FamilyStoreError("precondition", "Course identity request is unavailable");
           const participant = courseRequest.participant as {kind?: string; candidateId?: string} | undefined;
           if (participant?.kind !== "candidate" || participant.candidateId !== requestId || students.length !== 1) throw new FamilyStoreError("precondition", "Course participant mismatch");
           const candidate = readDocumentSnapshot(await transaction.get(dependencies.firestore.doc(`academies/${academyId}/courseCandidates/${pathSegment(requestId, "course candidate")}`))).data();
@@ -1361,7 +1362,7 @@ export function createFamilyStore(dependencies: FamilyStoreDependencies): Family
           }
           if (input.courseEnrolmentId) {
             const courseRequest = readDocumentSnapshot(await transaction.get(dependencies.firestore.doc(`academies/${academyId}/courseEnrolments/${pathSegment(input.courseEnrolmentId, "course enrolment")}`))).data();
-            if (!courseRequest || courseRequest.applicantUid !== family.primaryContactUserId || !courseRequest.proofId || !["review", "expired", "rejected", "cancelled"].includes(String(courseRequest.status))) throw new FamilyStoreError("precondition", "Course identity request is unavailable");
+            if (!courseRequest || courseRequest.applicantUid !== family.primaryContactUserId || !awaitsCourseApproval(courseRequest as CourseEnrolment)) throw new FamilyStoreError("precondition", "Course identity request is unavailable");
             const participant = courseRequest.participant as {kind?: string; candidateId?: string} | undefined;
             if (participant?.kind !== "candidate" || participant.candidateId !== input.operation.requestId) throw new FamilyStoreError("precondition", "Course participant mismatch");
             const candidate = readDocumentSnapshot(await transaction.get(dependencies.firestore.doc(`academies/${academyId}/courseCandidates/${pathSegment(input.operation.requestId, "course candidate")}`))).data();

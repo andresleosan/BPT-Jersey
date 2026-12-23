@@ -53,7 +53,7 @@ export async function saveCourse(db: Firestore, actor: CourseActor, draft: Cours
 export function publicCourseProjection(course: Course, locationName: string) {
   return {courseId: course.courseId, revision: course.revision, kind: course.kind, title: course.title,
     description: course.description, techniques: course.techniques, minAge: course.minAge, maxAge: course.maxAge,
-    priceMinor: course.priceMinor, currency: course.currency, sessionCount: course.sessionCount,
+    priceMinor: course.priceMinor, ...(course.openToAll ? {openToAll: true as const} : {}), currency: course.currency, sessionCount: course.sessionCount,
     nextSessionAt: course.nextSessionAt, cancellationTerms: course.cancellationTerms, timezone: course.timezone,
     instructorName: course.instructor.name, locationName, status: course.status,
     availability: course.status !== "published" || !course.nextSessionAt ? "closed" : course.committedSeats >= course.capacity ? "waitlist" : "available"};

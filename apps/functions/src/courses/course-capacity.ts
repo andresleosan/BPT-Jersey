@@ -2,7 +2,7 @@ import { getAuth } from "firebase-admin/auth";
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { PLAN_CATALOG } from "@bpt-jersey/domain/memberships";
 import { parseMembershipRecord } from "@bpt-jersey/domain/memberships/lifecycle";
-import { isCourseAgeEligible, isCourseIncluded, type Course, type CourseEnrolment } from "@bpt-jersey/domain/courses";
+import { isCourseAgeEligible, isCourseFree, isCourseIncluded, type Course, type CourseEnrolment } from "@bpt-jersey/domain/courses";
 import { bookingIdentityIds, membershipCoversSession, type BookingFirestore, type BookingTransaction } from "../schedule/booking-transaction-service.js";
 import { appendCourseNotice, courseCollection, courseData, courseFailure, newCourseJob } from "./course-store.js";
 import { resolveCourseParticipantInTransaction } from "./course-participants.js";
@@ -66,6 +66,7 @@ export async function advanceCourseCapacity(db: Firestore, academyId: string, co
       let eligible = !!session;
       let reason = "There are no future course sessions.";
       const included = isCourseIncluded(enrolment);
+      const free = isCourseFree(enrolment);
       let studentId = enrolment.studentId;
       try {
         const account = await getAuth().getUser(enrolment.applicantUid);
@@ -87,20 +88,27 @@ export async function advanceCourseCapacity(db: Firestore, academyId: string, co
         eligible = false; reason = "Participant access requires office review.";
       }
       // The 4-unpaid-places cap also applies to a place offered from the waitlist (H-06).
-      if (eligible && !included) {
+      if (eligible && !included && !free) {
         const mine = await tx.get(courseCollection(db, academyId, "courseEnrolments").where("applicantUid", "==", enrolment.applicantUid).where("courseId", "==", courseId));
         if (mine.docs.filter(d => d.data().seatCommitted === true && ["held", "offered", "correction"].includes(String(d.data().status))).length >= 4) {
           eligible = false; reason = "You already hold 4 unpaid places on this course.";
         }
       }
-      // Included with membership: there is nothing to pay, so the free place is theirs at once.
-      if (eligible && included) {
+      // There is nothing to pay, so a known member gets the place at once.
+      if (eligible && (included || (free && enrolment.studentId))) {
         const revision = enrolment.revision + 1;
         tx.update(head.ref, {status: "approved", studentId, seatCommitted: true, expiresAt: null, approvedAt: now, accessFrom: now, decisionReason: null, revision, updatedAt: now});
         writeCourseSeats(db, tx, course, 1, now);
         const job = newCourseJob(course, "project_enrolment", enrolment.enrolmentId, revision);
         tx.set(courseCollection(db, academyId, "courseJobs").doc(job.jobId), job);
-        appendCourseNotice(tx, db, academyId, {eventId: `approved:${enrolment.enrolmentId}`, recipientUid: enrolment.applicantUid, courseId, enrolmentId: enrolment.enrolmentId, kind: "approved", title: "You're enrolled", message: "A place became available. It is included with your membership, with nothing to pay.", href: "/account/courses", createdAt: now});
+        appendCourseNotice(tx, db, academyId, {eventId: `approved:${enrolment.enrolmentId}`, recipientUid: enrolment.applicantUid, courseId, enrolmentId: enrolment.enrolmentId, kind: "approved", title: "You're enrolled", message: `A place became available. It is ${included ? "included with your membership" : "free"}, with nothing to pay.`, href: "/account/courses", createdAt: now});
+        return true;
+      }
+      // A newcomer to a free course: the place is held while the office confirms who they are.
+      if (eligible && free) {
+        tx.update(head.ref, {status: "review", seatCommitted: true, expiresAt: null, submittedAt: now, decisionReason: null, revision: enrolment.revision + 1, updatedAt: now});
+        writeCourseSeats(db, tx, course, 1, now);
+        appendCourseNotice(tx, db, academyId, {eventId: `offer:${enrolment.enrolmentId}:${enrolment.revision}`, recipientUid: enrolment.applicantUid, courseId, enrolmentId: enrolment.enrolmentId, kind: "offered", title: "A place is held for you", message: "There is nothing to pay. The office will confirm your place.", href: "/account/courses", createdAt: now});
         return true;
       }
       tx.update(head.ref, {status: eligible ? "offered" : "rejected", seatCommitted: eligible, expiresAt: eligible ? new Date(Date.parse(now) + 86_400_000).toISOString() : null, decisionReason: eligible ? null : reason, revision: enrolment.revision + 1, updatedAt: now});

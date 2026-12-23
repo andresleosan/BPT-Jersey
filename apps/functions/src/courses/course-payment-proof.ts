@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import type { Firestore } from "firebase-admin/firestore";
-import { courseIdSchema, courseLabel, courseMutationSchema, isCourseIncluded, type Course, type CourseEnrolment, type CourseMutation, type CoursePaymentIncident, type CourseProof, type PaymentSubmission } from "@bpt-jersey/domain/courses";
+import { courseIdSchema, courseLabel, courseMutationSchema, type Course, type CourseEnrolment, type CourseMutation, type CoursePaymentIncident, type CourseProof, type PaymentSubmission } from "@bpt-jersey/domain/courses";
 import type { R2Client } from "../storage/r2-client.js";
 import { assertCourseActorLive, assertCourseRevision, courseCollection, courseData, courseFailure, courseHash, courseOperation, operationResult, saveOperation, type CourseActor } from "./course-store.js";
 import { readCourseRateLimit } from "./course-rate-limits.js";
@@ -15,7 +15,7 @@ function assertProofApplicant(actor: CourseActor, enrolment: CourseEnrolment): v
   if (enrolment.applicantUid !== actor.uid || enrolment.academyId !== actor.academyId) courseFailure("forbidden", "This enrolment is not available to your account.");
 }
 function acceptsEvidence(enrolment: CourseEnrolment): boolean {
-  return ["held", "offered", "correction", "expired", "rejected", "cancelled"].includes(enrolment.status) && enrolment.receivedMinor === 0 && !isCourseIncluded(enrolment);
+  return ["held", "offered", "correction", "expired", "rejected", "cancelled"].includes(enrolment.status) && enrolment.receivedMinor === 0 && enrolment.priceMinor > 0;
 }
 async function normalizeProof(base64: string, mime: "image/jpeg" | "image/png"): Promise<Buffer> {
   const bytes = Buffer.from(base64, "base64");

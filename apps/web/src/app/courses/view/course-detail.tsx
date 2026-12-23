@@ -165,11 +165,13 @@ export function CourseDetail() {
 
         <aside className="course-summary" aria-label="Course summary">
           <p className="course-summary-label">Programme fee</p>
-          <p className="course-price">{coursePrice(course.priceMinor)}</p>
+          <p className="course-price">{coursePrice(course)}</p>
           <p>
-            {course.priceMinor === 0
-              ? "Members enrol at no extra cost"
-              : "One payment for this course"}
+            {course.openToAll
+              ? "Open to everyone, no membership needed"
+              : course.priceMinor === 0
+                ? "Members enrol at no extra cost"
+                : "One payment for this course"}
           </p>
           <dl className="course-facts">
             <div>
@@ -199,7 +201,11 @@ export function CourseDetail() {
           <p className="course-meta">
             {course.availability === "waitlist"
               ? "No payment is needed while you wait for a place."
-              : "Reserve a place, transfer the payment and upload your receipt for office approval."}
+              : course.openToAll
+                ? "Reserve a place. There is nothing to pay."
+                : course.priceMinor === 0
+                  ? "Choose who is training and enrol. There is nothing to pay."
+                  : "Reserve a place, transfer the payment and upload your receipt for office approval."}
           </p>
         </aside>
       </div>

@@ -118,9 +118,11 @@ export function CourseEnrolForm({
       },
       course.availability === "waitlist"
         ? "You have joined the waitlist."
-        : course.priceMinor === 0
-          ? "You are enrolled. It is included with your membership."
-          : "Place reserved. Send your payment evidence within 24 hours.",
+        : course.openToAll
+          ? "Request received. There is nothing to pay."
+          : course.priceMinor === 0
+            ? "You are enrolled. It is included with your membership."
+            : "Place reserved. Send your payment evidence within 24 hours.",
     );
     if (result) onEnrolled(result);
     else {
@@ -128,6 +130,7 @@ export function CourseEnrolForm({
         const latest = await publicCourse(courseId, new AbortController().signal);
         if (
           latest.priceMinor !== course.priceMinor ||
+          latest.openToAll !== course.openToAll ||
           latest.cancellationTerms !== course.cancellationTerms
         )
           setAccepted(false);
@@ -162,16 +165,20 @@ export function CourseEnrolForm({
       {course && (
         <>
           <p>
-            {course.priceMinor === 0
-              ? "Included with membership, at no extra cost."
-              : `${courseMoney(course.priceMinor)} for the programme.`}{" "}
+            {course.openToAll
+              ? "Completely free."
+              : course.priceMinor === 0
+                ? "Included with membership, at no extra cost."
+                : `${courseMoney(course.priceMinor)} for the programme.`}{" "}
             Ages {course.minAge}
             {course.maxAge === null ? "+" : `-${course.maxAge}`}
           </p>
           <p>
-            {course.priceMinor === 0
-              ? "You need an active membership. Joining now covers the remaining sessions."
-              : "Joining now covers the remaining sessions at the full course price."}{" "}
+            {course.openToAll
+              ? "No membership needed. If you are new to the academy, the office confirms your place. Joining now covers the remaining sessions."
+              : course.priceMinor === 0
+                ? "You need an active membership. Joining now covers the remaining sessions."
+                : "Joining now covers the remaining sessions at the full course price."}{" "}
             <a href={`/courses/view?course=${courseId}`}>Review all dates and course details</a>.
           </p>
           <label>
@@ -264,7 +271,7 @@ export function CourseEnrolForm({
                 )}
                 <p className="course-meta">
                   Choose at least one preferred training time. Each child needs a separate course
-                  request and payment evidence.
+                  request{course.priceMinor === 0 ? "" : " and payment evidence"}.
                 </p>
                 <button className="course-button secondary" disabled={action.busy}>
                   Save participant

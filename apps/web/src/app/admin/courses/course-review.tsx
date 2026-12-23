@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  CourseEnrolment,
-  CoursePage,
-  CoursePaymentIncident,
-  CourseRefund,
+import {
+  awaitsCourseApproval,
+  type CourseEnrolment,
+  type CoursePage,
+  type CoursePaymentIncident,
+  type CourseRefund,
 } from "@bpt-jersey/domain/courses";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
 import { courseDate, courseMoney, coursePrice } from "../../../lib/courses/course-public-client";
@@ -203,12 +204,12 @@ export function CourseReview({
         <div>
           <dt>Status</dt>
           <dd>
-            <CourseStatus status={e.status} />
+            <CourseStatus status={e.status} noPayment={e.priceMinor === 0} />
           </dd>
         </div>
         <div>
           <dt>Course price</dt>
-          <dd>{coursePrice(e.priceMinor)}</dd>
+          <dd>{coursePrice(e)}</dd>
         </div>
         <div>
           <dt>Date of birth</dt>
@@ -261,7 +262,9 @@ export function CourseReview({
       <div className="course-decision">
         <h3>Review decision</h3>
         <p>
-          Check the participant and payment evidence. Approval adds the remaining course sessions.
+          {e.priceMinor === 0
+            ? "There is no payment to check. Approval adds the remaining course sessions."
+            : "Check the participant and payment evidence. Approval adds the remaining course sessions."}
         </p>
         <label>
           Reason for correction, rejection, withdrawal or payment decision
@@ -271,33 +274,41 @@ export function CourseReview({
             maxLength={1000}
           />
         </label>
-        {e.proofId && ["review", "expired", "rejected", "cancelled"].includes(e.status) && (
+        {awaitsCourseApproval(e) && (
           <>
-            <label className="course-check">
-              <input
-                type="checkbox"
-                checked={duplicate}
-                onChange={(event) => setDuplicate(event.target.checked)}
-              />
-              If a duplicate is reported, I have confirmed this transfer covers this participant.
-            </label>
+            {e.proofId && (
+              <label className="course-check">
+                <input
+                  type="checkbox"
+                  checked={duplicate}
+                  onChange={(event) => setDuplicate(event.target.checked)}
+                />
+                If a duplicate is reported, I have confirmed this transfer covers this participant.
+              </label>
+            )}
             <div className="course-actions">
               <button
                 className="course-button"
                 disabled={action.busy}
                 onClick={() => void decide("approve")}
               >
-                {action.busy ? "Saving…" : "Approve payment & enrolment"}
+                {action.busy
+                  ? "Saving…"
+                  : e.proofId
+                    ? "Approve payment & enrolment"
+                    : "Approve enrolment"}
               </button>
               {e.status === "review" && (
                 <>
-                  <button
-                    className="course-button secondary"
-                    disabled={action.busy || !reason.trim()}
-                    onClick={() => void decide("correction")}
-                  >
-                    Request correction
-                  </button>
+                  {e.proofId && (
+                    <button
+                      className="course-button secondary"
+                      disabled={action.busy || !reason.trim()}
+                      onClick={() => void decide("correction")}
+                    >
+                      Request correction
+                    </button>
+                  )}
                   <button
                     className="course-button secondary"
                     disabled={action.busy || !reason.trim()}

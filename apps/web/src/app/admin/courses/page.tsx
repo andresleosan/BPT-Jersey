@@ -302,7 +302,7 @@ export default function AdminCoursesPage() {
               </div>
               <div>
                 <dt>One-time price</dt>
-                <dd>{coursePrice(selected.priceMinor)}</dd>
+                <dd>{coursePrice(selected)}</dd>
               </div>
               <div>
                 <dt>Places committed</dt>
@@ -403,7 +403,7 @@ export default function AdminCoursesPage() {
                       </div>
                       <div>
                         <dt>One payment</dt>
-                        <dd>{coursePrice(c.priceMinor)}</dd>
+                        <dd>{coursePrice(c)}</dd>
                       </div>
                       <div>
                         <dt>Places committed</dt>
@@ -465,7 +465,7 @@ export default function AdminCoursesPage() {
                   setFilter(e.target.value as typeof filter);
                 }}
               >
-                <option value="review">Payment review</option>
+                <option value="review">Awaiting approval</option>
                 <option value="withdrawal_requested">Withdrawal requests</option>
                 <option value="correction">Correction requested</option>
                 <option value="waitlisted">Waitlist</option>
@@ -479,11 +479,11 @@ export default function AdminCoursesPage() {
             {requests?.items.map((e) => (
               <li className="course-row" key={e.enrolmentId}>
                 <div>
-                  <CourseStatus status={e.status} />
+                  <CourseStatus status={e.status} noPayment={e.priceMinor === 0} />
                   <h3 className="course-reference">
                     {e.reference || `Request ${e.enrolmentId.slice(0, 8)}`}
                   </h3>
-                  <p>{coursePrice(e.priceMinor)}</p>
+                  <p>{coursePrice(e)}</p>
                   <p className="course-meta">
                     {Number.isFinite(Date.parse(e.submittedAt ?? e.createdAt))
                       ? `Submitted ${courseDate(e.submittedAt ?? e.createdAt)}`

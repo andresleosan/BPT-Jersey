@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { awaitsCourseApproval, type CourseEnrolment } from "@bpt-jersey/domain/courses";
 import { parseMemberRecord } from "@bpt-jersey/domain/members";
 import { canonicaliseMembershipNumber } from "@bpt-jersey/domain/members/membership-number";
 import type { AuditEventDraft } from "@bpt-jersey/domain/audit";
@@ -1165,7 +1166,7 @@ export function createCanonicalMemberDirectoryService(
       if (courseEnrolmentId !== undefined) {
         const courseRequest = await transaction.get(dependencies.firestore.doc(`academies/${academyId}/courseEnrolments/${requiredIdentifier(courseEnrolmentId, "course enrolment")}`));
         const value = courseRequest.data();
-        if (!value || value.applicantUid !== account?.userId || !value.proofId || !["review", "expired", "rejected", "cancelled"].includes(String(value.status)))
+        if (!value || value.applicantUid !== account?.userId || !awaitsCourseApproval(value as CourseEnrolment))
           throw new CanonicalMemberDirectoryError("conflict", "Course identity approval is not available");
         const participant = value.participant as {kind?: string; candidateId?: string} | undefined;
         if (participant?.kind !== "candidate" || participant.candidateId !== parsedInput.value.requestId)

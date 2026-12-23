@@ -35,5 +35,5 @@ export const publicCourses = (signal: AbortSignal, cursor?: string) => request<C
 export const publicCourse = (courseId: string, signal: AbortSignal) => request<PublicCourse>({view: "detail", courseId}, signal);
 export const publicCourseSlots = (courseId: string, signal: AbortSignal, cursor?: string) => request<CoursePage<PublicCourseSlot>>({view: "sessions", courseId, ...(cursor ? {cursor} : {})}, signal);
 export const courseMoney = (amount: number) => new Intl.NumberFormat("en-GB", {style: "currency", currency: "GBP"}).format(amount / 100);
-export const coursePrice = (amount: number) => amount === 0 ? "Included with membership" : courseMoney(amount);
+export const coursePrice = (item: Pick<PublicCourse, "priceMinor" | "openToAll">) => item.openToAll ? "Completely free" : item.priceMinor === 0 ? "Included with membership" : courseMoney(item.priceMinor);
 export const courseDate = (date: string) => new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Jersey", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}).format(new Date(date));

@@ -78,11 +78,15 @@ const nextSteps: Record<EnrolmentStatus, readonly [string, string]> = {
   ],
 };
 
-/** Courses included with membership have no payment to send or review. */
+/** A price of 0 leaves no payment to send or review. */
 const includedSteps: Partial<Record<EnrolmentStatus, readonly [string, string]>> = {
   waitlisted: [
     "Wait for a place",
-    "If a place becomes available, you are enrolled automatically. There is nothing to pay.",
+    "If a place becomes available, it is yours automatically. There is nothing to pay.",
+  ],
+  review: [
+    "The office is confirming your place",
+    "Your place is held and there is nothing to pay. Your dates appear in your calendar once it is confirmed.",
   ],
   cancelled: ["This request is closed", "Contact the academy if you need help."],
 };

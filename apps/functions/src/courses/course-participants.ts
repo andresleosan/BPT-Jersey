@@ -2,7 +2,7 @@ import { createMemberAccessService, memberAccessDependenciesInTransaction } from
 import { createHmac } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import type { Firestore, Transaction } from "firebase-admin/firestore";
-import { courseAge, courseCandidateInputSchema, participantRefSchema, type CourseCandidate, type CourseEnrolment, type ParticipantRef, type ParticipantScope } from "@bpt-jersey/domain/courses";
+import { awaitsCourseApproval, courseAge, courseCandidateInputSchema, participantRefSchema, type CourseCandidate, type CourseEnrolment, type ParticipantRef, type ParticipantScope } from "@bpt-jersey/domain/courses";
 import { parseUserProfile } from "@bpt-jersey/domain/profiles";
 import { createCanonicalMemberDirectoryService } from "../members/canonical-member-directory-service.js";
 import { createMemberDirectoryFirestoreAdapters } from "../members/member-directory-firestore.js";
@@ -106,7 +106,7 @@ type IdentityPlan = {state: "planned" | "complete"; mode: "adult" | "createFamil
 export async function ensureApprovedCourseStudent(db: Firestore, office: CourseActor, enrolmentId: string, dependencies: CourseIdentityDependencies): Promise<{studentId: string; familyId: string | null}> {
   assertCourseOffice(office);
   const enrolment = courseData<CourseEnrolment>(await courseCollection(db, office.academyId, "courseEnrolments").doc(enrolmentId).get());
-  if (!enrolment.proofId || !["review", "expired", "rejected", "cancelled"].includes(enrolment.status)) courseFailure("conflict", "This payment is not awaiting an identity decision.");
+  if (!awaitsCourseApproval(enrolment)) courseFailure("conflict", "This request is not awaiting an identity decision.");
   const account = await getAuth().getUser(enrolment.applicantUid);
   if (account.disabled || account.customClaims?.academyId !== office.academyId || account.customClaims?.role === "teenStudent") courseFailure("forbidden", "The applicant's account is not available.");
   const applicant: CourseActor = {uid: account.uid, academyId: office.academyId, role: String(account.customClaims?.role)};

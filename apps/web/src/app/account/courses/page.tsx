@@ -157,9 +157,9 @@ function MyCourses({ session }: { session: CourseSession }) {
                 <div>
                   <strong>{e.reference || `Course request ${e.enrolmentId.slice(0, 8)}`}</strong>
                   <p>
-                    <CourseStatus status={e.status} />
+                    <CourseStatus status={e.status} noPayment={e.priceMinor === 0} />
                   </p>
-                  <p>{coursePrice(e.priceMinor)}</p>
+                  <p>{coursePrice(e)}</p>
                   <p className="course-meta">Requested {courseDate(e.createdAt)}</p>
                 </div>
                 <button

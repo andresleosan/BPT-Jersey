@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { courseDraftSchema, type Course, type CourseDraft, type CoursePage, type CourseWeeklySlot } from "@bpt-jersey/domain/courses";
+import { courseDraftSchema, isCourseFree, type Course, type CourseDraft, type CoursePage, type CourseWeeklySlot } from "@bpt-jersey/domain/courses";
 import { courseDate, type PublicCourseSlot } from "../../../lib/courses/course-public-client";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
 import { getScheduleCatalog, type ScheduleCatalogResponse } from "../../../lib/schedule-client";
@@ -29,7 +29,7 @@ export function CourseEditor({
       endTime: course?.endTime ?? "16:00",
     }]).map((slot, key) => ({...slot, key})),
   );
-  const [included, setIncluded] = useState(course?.priceMinor === 0);
+  const [noPayment, setNoPayment] = useState(course?.priceMinor === 0);
   const nextSlotKey = useRef(slots.length);
   function changeSlot(key: number, patch: Partial<CourseWeeklySlot>) {
     setSlots(current => current.map(slot => slot.key === key ? {...slot, ...patch} : slot));
@@ -85,6 +85,7 @@ export function CourseEditor({
       minAge: Number(text("minAge")),
       maxAge: text("maxAge") ? Number(text("maxAge")) : null,
       priceMinor: Math.round(Number(text("price")) * 100),
+      ...(text("access") === "free" ? {openToAll: true as const} : {}),
       capacity: Number(text("capacity")),
       cancellationTerms: text("terms"),
       startsOn: published ? course!.startsOn : text("date"),
@@ -340,7 +341,7 @@ export function CourseEditor({
           <legend>Places and payment</legend>
           <p className="course-fieldset-help">
             One bank transfer covers the programme. The office reviews each payment before approving
-            enrolment. Set the price to 0 to include it with membership.
+            enrolment. Set the price to 0 when there is nothing to pay, then choose who can join.
           </p>
           <div className="course-form-grid">
             <label>
@@ -351,15 +352,9 @@ export function CourseEditor({
                 min="0"
                 step="0.01"
                 defaultValue={course ? course.priceMinor / 100 : ""}
-                onChange={(event) => setIncluded(event.target.valueAsNumber === 0)}
+                onChange={(event) => setNoPayment(event.target.valueAsNumber === 0)}
                 required
               />
-              {included && (
-                <span className="course-meta" role="status">
-                  Included with membership. No payment: members with an active plan are enrolled at
-                  once.
-                </span>
-              )}
             </label>
             <label>
               Places
@@ -371,6 +366,38 @@ export function CourseEditor({
                 required
               />
             </label>
+            {noPayment && (
+              <div className="wide" role="radiogroup" aria-labelledby="course-access-label">
+                <p id="course-access-label">Who can join</p>
+                <label className="course-check">
+                  <input
+                    type="radio"
+                    name="access"
+                    value="membership"
+                    defaultChecked={!course || !isCourseFree(course)}
+                  />
+                  <span>
+                    <strong>Requires membership</strong>
+                    <br />
+                    Only people with an active plan. They are enrolled at once.
+                  </span>
+                </label>
+                <label className="course-check">
+                  <input
+                    type="radio"
+                    name="access"
+                    value="free"
+                    defaultChecked={!!course && isCourseFree(course)}
+                  />
+                  <span>
+                    <strong>Completely free</strong>
+                    <br />
+                    Open to everyone. People new to the academy wait for your approval, with no
+                    payment to check.
+                  </span>
+                </label>
+              </div>
+            )}
             <label className="wide">
               Cancellation and refund terms
               <textarea
