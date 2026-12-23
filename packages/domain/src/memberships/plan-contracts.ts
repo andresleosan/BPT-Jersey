@@ -10,6 +10,7 @@ export const planIds = Object.freeze([
   "west-teens",
   "west-teens-payg",
   "town-adult",
+  "town-adult-2x",
   "town-kids-1x",
   "town-kids-2x",
   "town-teens",
@@ -476,6 +477,7 @@ export const PLAN_CATALOG: readonly PlanDraft[] = Object.freeze([
     null,
   ),
   draft("town-adult", "Town Adult", 8500, "monthly", ["adult"], ["Town"], null, ["Town"], null),
+  draft("town-adult-2x", "Town Adult 2x", 6500, "monthly", ["adult"], ["Town"], 2, ["Town"], null),
   draft(
     "town-kids-1x",
     "Town Kids & Teens 1x",

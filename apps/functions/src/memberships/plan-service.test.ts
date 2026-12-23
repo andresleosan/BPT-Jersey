@@ -274,9 +274,9 @@ describe("membership plan Firestore store", () => {
   it("seeds exactly twelve catalog plans and preserves envelopes on repeat", async () => {
     const { store, records, writes } = services();
     const first = await store.seedPlanCatalog(baseInput);
-    expect(first).toHaveLength(12);
+    expect(first).toHaveLength(13);
     expect(first.map((plan) => plan.planId)).toEqual(PLAN_CATALOG.map((plan) => plan.planId));
-    expect(writes).toHaveLength(12);
+    expect(writes).toHaveLength(13);
 
     const existing = records.get("academies/academy-1/plans/payg");
     expect(existing).toBeDefined();
@@ -285,7 +285,7 @@ describe("membership plan Firestore store", () => {
       actorId: "actor-2",
       now: "2026-08-21T10:00:00.000Z",
     });
-    expect(second).toHaveLength(12);
+    expect(second).toHaveLength(13);
     expect(writes).toHaveLength(24);
     expect(writes.slice(12).every((write) => write.startsWith("set:"))).toBe(true);
     expect(records.get("academies/academy-1/plans/payg")).toMatchObject({
