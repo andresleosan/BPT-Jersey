@@ -222,9 +222,13 @@ this file still applies to every other screen.
   the professor in the opening, takes the rank of each coach (cloth, bar and degree are data, §10)
   and comes back white at the end, for the reader. It is decoration for assistive technology
   (`aria-hidden`), and the page is complete without it.
-- **Type:** Archivo (self-hosted in `public/fonts/`), one family: 112% width, 700, tight, sentence
-  case for headings, times and prices; normal width for reading. Six sizes, each at least 1.25 times
-  the one below.
+- **The cloth** is one tile for every rank (`belt-cloth.ts`), read from the coaches' photos: rows of
+  stitching that raise lengthwise channels, needle pinches, a plain weave and a rolled edge. Matte,
+  with no diagonal.
+- **Type:** the site's own pair (§3). Barlow Condensed in capitals for headings, times and prices,
+  `letter-spacing: 0.035em` (tighter on the two giant headlines); Source Sans 3 at `1.125rem` for
+  reading. What ties them: a small spaced-capitals label in Source Sans (ticket and
+  timetable labels).
 - **Colour:** BPT Purple and night for the opening, the audience, the coaches, the map and the
   close; a cool paper ground for everything that has to be compared (courses, week, prices). Lime
   only for the free class, the next class and the current choice.

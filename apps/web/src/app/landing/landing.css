@@ -1,28 +1,7 @@
 /* Public landing. Every rule is scoped under .lp so nothing reaches other routes.
    One idea: the white belt. It opens the page round the professor, takes each coach's rank in the
    middle, and comes back white at the end, for the reader (belt-scene.ts draws it).
-   Archivo, one family: wide and tight for what is said out loud, normal width for what is read. */
-@font-face {
-  font-family: "Archivo";
-  src: url("/fonts/archivo-latin-n-100-900.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Archivo";
-  src: url("/fonts/archivo-latin-ext-n-100-900.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF,
-    U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
+   Type is the site's own pair (DESIGN.md §3): Barlow Condensed in capitals, Source Sans 3. */
 .lp {
   --purple: #2f2483;
   --violet: #3d30a3;
@@ -37,12 +16,14 @@
   --red: #c8102e;
 
   /* Six sizes. Each step is at least 1.25 times the one below, so the order of reading is plain. */
-  --f-note: 0.9375rem;
-  --f-body: 1.0625rem;
-  --f-lead: clamp(1.1875rem, 1.45vw, 1.375rem);
-  --f-card: clamp(1.625rem, 2.5vw, 2.25rem);
-  --f-head: clamp(2.5rem, 5.4vw, 5rem);
-  --f-hero: clamp(3.3rem, min(7.5vw, 15svh), 8rem);
+  --f-note: 1rem;
+  --f-body: 1.125rem;
+  --f-lead: clamp(1.25rem, 1.55vw, 1.5rem);
+  --f-card: clamp(2rem, 3vw, 2.75rem);
+  --f-head: clamp(3rem, 6vw, 6rem);
+  --f-hero: clamp(4rem, min(8.5vw, 18svh), 9.5rem);
+
+  --display: var(--font-display), Impact, sans-serif;
 
   --pad: clamp(1.25rem, 4.6vw, 4.5rem);
   --wide: 100rem;
@@ -56,7 +37,7 @@
   background: var(--paper);
   color: var(--ink);
   font:
-    400 var(--f-body) / 1.55 "Archivo",
+    400 var(--f-body) / 1.5 var(--font-body),
     Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -133,21 +114,46 @@
   transform: none;
 }
 
-/* The two voices */
-.lp :is(h1, h2, h3, h4, .next-time, .ticket-date, .ticket-price b, .fee-cost b, .slot b, .mark b) {
-  font-family: inherit;
-  font-stretch: 112%;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  text-transform: none;
+/* The two voices: capitals in Barlow Condensed for what is said out loud, Source Sans 3 for what is
+   read. No specificity on purpose, so each rule below sets only its own size. */
+.lp
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    .next-time,
+    .ticket-date b,
+    .ticket-date strong,
+    .ticket-price b,
+    .fee-cost b,
+    .slot b,
+    .mark b,
+    .who dd,
+    .initials,
+    .rail b,
+    .island text,
+    .menu > div a:not(.btn)
+  ) {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  line-height: 1;
+  text-transform: uppercase;
   text-wrap: balance;
+}
+/* The small label that ties the two together: the reading face, in spaced capitals. */
+.lp :is(.ticket dt, .who dt, .week-key dt, .bands span, .band-name, .slot-site) {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 .lp h2 {
   font-size: var(--f-head);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-  margin-left: -0.035em;
-  max-width: 15ch;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  max-width: 24ch;
 }
 .lp .head {
   display: grid;
@@ -169,10 +175,10 @@
   min-height: 3rem;
   padding: 0.5rem 1.25rem;
   border-radius: 0.625rem;
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: 1.0625rem;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.025em;
   white-space: nowrap;
   transition:
     background-color 0.25s,
@@ -185,7 +191,7 @@
 .lp .btn-big {
   min-height: 3.75rem;
   padding-inline: 1.75rem;
-  font-size: 1.1875rem;
+  font-size: 1.25rem;
 }
 .lp .btn-lime {
   background: var(--lime);
@@ -250,7 +256,7 @@
   min-height: 2.875rem;
   padding: 0 1.125rem;
   border-radius: 0.625rem;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -305,7 +311,8 @@
   height: 3rem;
 }
 .lp .mark b {
-  font-size: 1.1875rem;
+  font-size: 1.75rem;
+  font-weight: 700;
 }
 .lp .bar nav {
   display: flex;
@@ -316,8 +323,9 @@
   min-height: 2.75rem;
   padding: 0 0.875rem;
   border-radius: 0.5rem;
-  font-weight: 550;
+  font-weight: 600;
   transition: background-color 0.2s;
+  letter-spacing: 0.03em;
 }
 .lp .bar nav a[aria-current] {
   color: var(--purple);
@@ -364,10 +372,7 @@
   display: flex;
   align-items: center;
   min-height: 3.375rem;
-  font-size: 1.375rem;
-  font-weight: 650;
-  font-stretch: 112%;
-  letter-spacing: -0.025em;
+  font-size: 2rem;
 }
 .lp .menu > div .btn {
   min-height: 3.5rem;
@@ -409,8 +414,7 @@
 .lp h1 {
   font-size: var(--f-hero);
   line-height: 0.9;
-  letter-spacing: -0.055em;
-  margin-left: -0.05em;
+  letter-spacing: 0.005em;
 }
 .lp .ln {
   display: block;
@@ -485,9 +489,10 @@
 .lp .next-time {
   width: var(--tear);
   text-align: center;
-  font-size: 2rem;
+  font-size: 2.5rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 .lp .next-what {
   display: grid;
@@ -563,22 +568,22 @@
 }
 .lp .ticket-date span:not(.sr) {
   font-size: var(--f-body);
-  font-weight: 500;
-  font-stretch: 100%;
-  letter-spacing: -0.005em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   color: var(--lav);
+  text-transform: uppercase;
 }
 .lp .ticket-date b {
   font-size: 7.5rem;
-  font-weight: 750;
-  line-height: 0.92;
-  letter-spacing: -0.065em;
-  margin: 0.25rem 0 0.375rem -0.06em;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: 0;
+  margin: 0.25rem 0 0.375rem;
   font-variant-numeric: lining-nums;
 }
 .lp .ticket-date strong {
-  font-size: 1.75rem;
-  line-height: 1.1;
+  font-size: 2.25rem;
+  line-height: 1;
 }
 .lp .ticket-main {
   display: grid;
@@ -588,8 +593,8 @@
   padding: 2.25rem 2.5rem;
 }
 .lp .ticket h3 {
-  font-size: clamp(1.75rem, 2.75vw, 2.625rem);
-  line-height: 1.02;
+  font-size: clamp(2.25rem, 3.4vw, 3.25rem);
+  line-height: 0.95;
 }
 .lp .ticket-about {
   margin-top: 1rem;
@@ -602,7 +607,6 @@
   gap: 1rem;
 }
 .lp .ticket dt {
-  font-size: var(--f-note);
   color: var(--ink-soft);
 }
 .lp .ticket dd {
@@ -620,9 +624,10 @@
 }
 .lp .ticket-price b {
   display: block;
-  font-size: 3.75rem;
+  font-size: 4.5rem;
   line-height: 1;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.01em;
+  font-weight: 700;
 }
 .lp .ticket-price span {
   color: var(--ink-soft);
@@ -708,7 +713,7 @@
   transform: none;
 }
 .lp .who h3 {
-  font-size: clamp(1.875rem, 3.5vw, 3.125rem);
+  font-size: clamp(2.25rem, 4.4vw, 4rem);
   line-height: 1;
   transition:
     transform 0.5s var(--out),
@@ -751,11 +756,8 @@
   color: var(--lav);
 }
 .lp .who dd {
-  font-size: 1.75rem;
-  font-weight: 700;
-  font-stretch: 112%;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  font-size: 2.25rem;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) {
@@ -803,7 +805,6 @@
   grid-template-rows: subgrid;
 }
 .lp .bands span {
-  font-weight: 600;
   color: var(--ink-soft);
   padding-top: 1.125rem;
 }
@@ -813,7 +814,7 @@
   grid-template-rows: subgrid;
 }
 .lp .day h3 {
-  font-size: 1.5rem;
+  font-size: 1.875rem;
   padding: 0 0 0.375rem 0.25rem;
 }
 .lp .band {
@@ -835,12 +836,12 @@
     transform 0.5s var(--out);
 }
 .lp .slot b {
-  font-size: 2rem;
+  font-size: 2.5rem;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 .lp .slot-site {
-  font-weight: 600;
 }
 .lp .slot-what {
   grid-column: 1 / -1;
@@ -924,9 +925,6 @@
   height: 100%;
   background: var(--purple);
   font-size: clamp(4rem, 14vw, 11rem);
-  font-weight: 700;
-  font-stretch: 112%;
-  letter-spacing: -0.06em;
 }
 .lp .team-grid {
   display: grid;
@@ -936,8 +934,8 @@
 }
 .lp .team-grid h3 {
   margin-top: 1rem;
-  font-size: 1.5rem;
-  line-height: 1.1;
+  font-size: 2rem;
+  line-height: 1;
 }
 .lp .team-grid p {
   margin-top: 0.25rem;
@@ -958,8 +956,7 @@
 .lp .pinned h2 {
   position: relative;
   z-index: 2;
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
-  letter-spacing: -0.035em;
+  font-size: clamp(1.875rem, 2.6vw, 2.5rem);
 }
 .lp .team-frame {
   position: relative;
@@ -1019,10 +1016,10 @@
   pointer-events: none;
 }
 .lp .team-names h3 {
-  font-size: clamp(2.75rem, min(5.7vw, 10.5svh), 5.75rem);
-  line-height: 0.95;
-  letter-spacing: -0.05em;
-  max-width: 10ch;
+  font-size: clamp(3.25rem, min(7vw, 13svh), 7rem);
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+  max-width: 11ch;
 }
 .lp .team-names p {
   margin-top: 1.25rem;
@@ -1065,8 +1062,7 @@
   transform-origin: 50% 12%;
 }
 .lp .team-index .initials {
-  font-size: 1.375rem;
-  letter-spacing: -0.03em;
+  font-size: 1.625rem;
 }
 @media (hover: hover) {
   .lp .team-index button:hover {
@@ -1105,8 +1101,8 @@
   background: var(--lime);
 }
 .lp .free h3 {
-  font-size: 1.5rem;
-  line-height: 1.05;
+  font-size: 2rem;
+  line-height: 1;
 }
 .lp .free p {
   grid-row: 2;
@@ -1147,7 +1143,7 @@
 .lp .fee h4 {
   padding: 1.25rem 1rem 1.25rem 2rem;
   font-size: var(--f-card);
-  line-height: 1.05;
+  line-height: 1;
 }
 .lp .fee-what {
   padding: 1.25rem 1.5rem 1.25rem 0;
@@ -1162,10 +1158,11 @@
   background: linear-gradient(var(--rule) 55%, #0000 0) left / 2px 0.875rem repeat-y;
 }
 .lp .fee-cost b {
-  font-size: clamp(3rem, 5.4vw, 4.75rem);
+  font-size: clamp(3.5rem, 6.4vw, 5.75rem);
   line-height: 1;
-  letter-spacing: -0.06em;
+  letter-spacing: 0.01em;
   color: var(--purple);
+  font-weight: 700;
 }
 .lp .fee-cost span {
   font-size: var(--f-lead);
@@ -1243,11 +1240,8 @@
 }
 .lp .rail b {
   margin-top: 1.125rem;
-  font-size: 1.375rem;
-  font-weight: 700;
-  font-stretch: 112%;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  font-size: 1.875rem;
+  line-height: 1;
 }
 .lp .rail span {
   margin-top: 0.25rem;
@@ -1301,10 +1295,8 @@
 }
 .lp .island text {
   fill: var(--white);
-  font-size: 1.625rem;
+  font-size: 2rem;
   font-weight: 700;
-  font-stretch: 112%;
-  letter-spacing: -0.03em;
 }
 .lp
   .places:has([data-site="town"]:hover, [data-site="town"] :focus-visible)
@@ -1335,9 +1327,9 @@
 }
 .lp .closing h2 {
   max-width: 11ch;
-  font-size: clamp(2.875rem, 7.6vw, 7.5rem);
-  line-height: 0.93;
-  letter-spacing: -0.055em;
+  font-size: clamp(3.5rem, 9vw, 9rem);
+  line-height: 0.92;
+  letter-spacing: 0.01em;
 }
 .lp .closing p {
   margin: 1.75rem 0 2rem;
@@ -1423,7 +1415,7 @@
 /* Tablets and phones: the words first, then the professor under them */
 @media (max-width: 60rem) {
   .lp {
-    --f-hero: clamp(3.1rem, 13.4vw, 7rem);
+    --f-hero: clamp(3rem, 15.5vw, 8rem);
   }
   .lp .hero {
     min-height: 0;
@@ -1484,7 +1476,7 @@
   }
   .lp .day h3 {
     padding-bottom: 0;
-    font-size: 1.75rem;
+    font-size: 2.125rem;
   }
   .lp .band {
     gap: 0.625rem;
@@ -1494,7 +1486,6 @@
   }
   .lp .band-name {
     display: block;
-    font-weight: 600;
     color: var(--ink-soft);
   }
 
@@ -1512,7 +1503,7 @@
     margin: 0;
   }
   .lp .team-names h3 {
-    font-size: clamp(2.125rem, 9.4vw, 4rem);
+    font-size: clamp(2.75rem, 12vw, 5rem);
     max-width: 13ch;
   }
   .lp .team-names p {
@@ -1572,7 +1563,7 @@
     padding: 1.625rem 1.5rem 1.75rem;
   }
   .lp .ticket h3 {
-    font-size: 1.875rem;
+    font-size: 2.25rem;
   }
   .lp .ticket-stub {
     grid-template: auto auto / minmax(0, 1fr) auto;
@@ -1583,7 +1574,7 @@
     background: linear-gradient(90deg, var(--rule) 55%, #0000 0) 1.25rem 0 / 0.875rem 2px repeat-x;
   }
   .lp .ticket-price b {
-    font-size: 3rem;
+    font-size: 3.5rem;
   }
   .lp .ticket-state {
     margin: 0;
@@ -1617,7 +1608,7 @@
   .lp .fee h4 {
     align-self: end;
     padding: 1.25rem 0.75rem 0.25rem 1.25rem;
-    font-size: 1.5rem;
+    font-size: 1.875rem;
   }
   .lp .fee-what {
     grid-area: 2 / 1;
@@ -1635,7 +1626,7 @@
     padding: 1rem 1.25rem;
   }
   .lp .fee-cost b {
-    font-size: 2.75rem;
+    font-size: 3.25rem;
   }
   .lp .fee-cost span {
     font-size: 1rem;

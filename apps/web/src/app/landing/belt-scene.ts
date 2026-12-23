@@ -6,6 +6,7 @@
  * bar and a soft shadow, and can pass it behind and in front of a photo. It only draws while
  * something moves: scrolling or the pointer gives it energy, the energy dies away, the loop stops.
  */
+import { CLOTH_H, CLOTH_LENGTH, CLOTH_W, cloth as weave } from "./belt-cloth";
 
 /** x, y, z of the centre line, then the direction the width of the belt points in. */
 export type Knot = readonly [number, number, number, number, number, number];
@@ -31,19 +32,21 @@ export type BeltOptions = Readonly<{
 }>;
 
 const SEGMENTS = 360;
-const FLOATS = 9;
+const FLOATS = 15;
 const RING = 8;
 
 const vertexSource = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aUv;
+layout(location=3) in vec3 aAlong;
+layout(location=4) in vec3 aAcross;
 uniform vec2 uSize;
 uniform vec2 uShift;
 uniform float uFlat;
-out vec3 vNormal; out vec3 vUv; out float vZ;
+out vec3 vNormal; out vec3 vUv; out vec3 vAlong; out vec3 vAcross; out float vZ;
 void main() {
-  vNormal = aNormal; vUv = aUv; vZ = aPos.z;
+  vNormal = aNormal; vUv = aUv; vAlong = aAlong; vAcross = aAcross; vZ = aPos.z;
   vec3 p = aPos;
   p.xy += uShift * (0.55 + max(p.z, 0.0) / 420.0);
   float w = 1.0 - p.z / 2200.0;
@@ -53,10 +56,11 @@ void main() {
 
 const fragmentSource = `#version 300 es
 precision highp float;
-in vec3 vNormal; in vec3 vUv; in float vZ;
+in vec3 vNormal; in vec3 vUv; in vec3 vAlong; in vec3 vAcross; in float vZ;
 uniform vec2 uSize; uniform float uRatio; uniform float uShadow;
 uniform vec3 uFrom; uniform vec3 uTo; uniform float uFront;
 uniform vec3 uBarFrom; uniform vec3 uBarTo; uniform float uStripesFrom; uniform float uStripesTo;
+uniform sampler2D uCloth;
 uniform sampler2D uCutout; uniform vec4 uBox; uniform float uMode; uniform float uRadius;
 out vec4 color;
 
@@ -72,11 +76,6 @@ float covered(vec2 px, float soft) {
   float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - uRadius;
   float feather = 0.6 + soft * 8.0;
   return 1.0 - smoothstep(-feather, feather, dist);
-}
-float line(float x, float width) {
-  float aa = fwidth(x);
-  float d = abs(fract(x) - 0.5);
-  return smoothstep(0.5 - width - aa, 0.5 - width * 0.4, d) * (1.0 - smoothstep(0.25, 0.7, aa));
 }
 void main() {
   vec2 px = vec2(gl_FragCoord.x, uSize.y * uRatio - gl_FragCoord.y) / uRatio;
@@ -113,28 +112,28 @@ void main() {
   vec3 albedo = mix(cloth, bar, inBar);
   albedo = mix(albedo, vec3(0.86, 0.85, 0.83), tape * inBar);
 
-  float seam = 0.0;
-  if (vUv.z < 0.5) {
-    float rows = across * 9.0;
-    seam = line(rows, 0.1);
-    float thread = line(along * 7.0 + floor(rows) * 0.5, 0.2);
-    float twill = sin((across * 54.0 + along * 60.0) * 3.14159);
-    float fine = 1.0 - smoothstep(0.3, 1.4, fwidth(across * 54.0 + along * 60.0) * 2.0);
-    albedo *= 1.0 - seam * (0.2 - thread * 0.1);
-    albedo *= 1.0 + twill * 0.045 * fine;
-    albedo *= 1.0 - 0.16 * smoothstep(0.93, 1.0, abs(vUv.x));
-  } else {
-    albedo *= 0.55;
-  }
+  // The cloth: one woven, stitched tile for every rank. The bar and its tape are smoother sleeves.
+  float face = vUv.z < 0.5 ? 1.0 : 0.0;
+  float relief = face * mix(mix(1.0, 0.55, inBar), 0.22, tape * inBar);
+  vec4 weave = texture(uCloth, vec2(along / ${CLOTH_LENGTH}.0, across));
+  vec2 slope = (weave.rg * 255.0 - 128.0) / 127.0;
+  vec3 up = normalize(n * sqrt(max(1.0 - dot(slope, slope), 0.04))
+    + (normalize(vAlong) * slope.x + normalize(vAcross) * slope.y) * relief);
+  float pale = smoothstep(0.25, 0.8, dot(albedo, vec3(0.2126, 0.7152, 0.0722)));
+  albedo *= mix(1.0, weave.b * 255.0 / 128.0, relief * (1.0 - 0.55 * pale));
+  // The stitching that closes the end of the belt.
+  albedo *= 1.0 - 0.3 * face * (1.0 - smoothstep(0.008, 0.022, abs(along - 0.1)));
+  albedo *= face > 0.5 ? 1.0 - 0.16 * smoothstep(0.93, 1.0, abs(vUv.x)) : 0.55;
 
   vec3 light = normalize(vec3(-0.42, -0.62, 0.78));
-  float d = dot(n, light);
-  float diffuse = clamp(d * 0.82 + 0.18, 0.0, 1.0);
+  float diffuse = clamp(dot(up, light) * 0.95 + 0.07, 0.0, 1.0);
   vec3 sky = mix(vec3(0.16, 0.13, 0.36), vec3(0.42, 0.40, 0.56), n.z * 0.5 + 0.5);
   float sheen = pow(clamp(1.0 - abs(n.z), 0.0, 1.0), 2.5) * 0.10;
-  vec3 h = normalize(light + vec3(0.0, 0.0, 1.0));
-  float gloss = pow(max(dot(n, h), 0.0), 22.0) * 0.10 * (1.0 - seam);
-  vec3 lit = albedo * (sky + diffuse * vec3(0.92, 0.90, 0.88)) + sheen * vec3(0.5, 0.46, 0.9) + gloss;
+  // Loose fibres catch the light: it is what makes the weave show on a black belt.
+  float fuzz = weave.a * relief * diffuse * 0.034;
+  // Pale cotton is held just under white, or the weave burns out.
+  vec3 lit = albedo * (sky + diffuse * vec3(0.92, 0.90, 0.88)) * (1.0 - 0.24 * pale)
+    + sheen * vec3(0.5, 0.46, 0.9) + fuzz;
 
   // The run behind the subject sits in its shade.
   lit *= 1.0 - back * 0.5 * covered(px + vec2(-14.0, -20.0), 5.0);
@@ -230,6 +229,8 @@ export class BeltScene {
       [0, 3, 0],
       [1, 3, 3],
       [2, 3, 6],
+      [3, 3, 9],
+      [4, 3, 12],
     ].forEach(([slot = 0, size = 0, offset = 0]) => {
       gl.enableVertexAttribArray(slot);
       gl.vertexAttribPointer(slot, size, gl.FLOAT, false, FLOATS * 4, offset * 4);
@@ -251,6 +252,7 @@ export class BeltScene {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.loadCloth();
     if (options.cutout) this.loadCutout(options.cutout);
 
     const resize = new ResizeObserver(() => this.measure());
@@ -389,6 +391,31 @@ export class BeltScene {
     this.knots = options.knots(this.layout);
     this.beltWidth = options.width(this.layout);
     if (this.visible && !this.frame) this.draw();
+  }
+
+  /** Lives on unit 1; unit 0 stays free for the photo. */
+  private loadCloth() {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      CLOTH_W,
+      CLOTH_H,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      weave(),
+    );
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.uniform1i(this.uniform("uCloth"), 1);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   private loadCutout(image: HTMLImageElement) {
@@ -530,6 +557,13 @@ export class BeltScene {
         vertices[o++] = u;
         vertices[o++] = fromEnd;
         vertices[o++] = face;
+        // Which way the cloth runs: towards a longer `fromEnd`, and across.
+        vertices[o++] = -tx;
+        vertices[o++] = -ty;
+        vertices[o++] = -tz;
+        vertices[o++] = rx;
+        vertices[o++] = ry;
+        vertices[o++] = rz;
       };
       put(-1, 1, nx, ny, nz, 0);
       put(1, 1, nx, ny, nz, 0);
