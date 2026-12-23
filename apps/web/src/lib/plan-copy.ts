@@ -44,9 +44,6 @@ export function describePlanAccess(
   return `${classes} · ${openMat} at ${sites(plan.openMatSites)}`;
 }
 
-/** Plans the enrolment form must not offer yet: production still has to learn them (functions deploy). */
-export const unreleasedPlanIds: readonly string[] = ["town-adult-2x"];
-
 export type PlanGroup = Readonly<{ title: string; plans: readonly PlanDraft[] }>;
 
 export function publicPlanGroups(site?: Site): readonly PlanGroup[] {

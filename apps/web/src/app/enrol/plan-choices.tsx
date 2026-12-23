@@ -6,7 +6,7 @@ import {
   type EnrolmentPlanChoice,
 } from "@bpt-jersey/domain/members/enrolment-requests";
 import type { Site } from "@bpt-jersey/domain/memberships";
-import { describePlanAccess, formatPlanPrice, unreleasedPlanIds } from "../../lib/plan-copy";
+import { describePlanAccess, formatPlanPrice } from "../../lib/plan-copy";
 
 export function EnrolmentPlanChoices({
   id,
@@ -31,9 +31,7 @@ export function EnrolmentPlanChoices({
   disabled: boolean;
   onChange: (plan: EnrolmentPlanChoice) => void;
 }>) {
-  const plans = getEnrolmentPlans(dateOfBirth, trainingCenter, effectiveDate).filter(
-    (plan) => !unreleasedPlanIds.includes(plan.planId),
-  );
+  const plans = getEnrolmentPlans(dateOfBirth, trainingCenter, effectiveDate);
   const recommended =
     plans.find((plan) => plan.classSites.length === 1 && plan.billingPeriod !== "per-session") ??
     plans[0];
