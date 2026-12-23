@@ -617,7 +617,16 @@
   display: grid;
   grid-template-rows: 1fr auto auto;
   padding: 2rem 1.75rem;
-  background: linear-gradient(var(--rule) 55%, #0000 0) left / 2px 0.875rem repeat-y;
+  background: linear-gradient(var(--tear-line, var(--rule)) 55%, #0000 0) left / 2px 0.875rem
+    repeat-y;
+}
+/* A free course: the whole stub takes the lime of the "Book a free class" button */
+.lp .ticket-stub[data-free] {
+  --tear-line: rgb(21 17 43 / 0.35);
+  background-color: var(--lime);
+}
+.lp .ticket-stub[data-free] .ticket-price span {
+  color: var(--ink);
 }
 .lp .ticket-price {
   align-self: start;
@@ -1561,7 +1570,7 @@
 
   /* On a phone the ticket stands up: date, course, and the stub to tear along the bottom */
   .lp .ticket {
-    --tail: 9.5rem;
+    --tail: 11.5rem;
     grid-template-columns: minmax(0, 1fr);
     background: var(--white);
     mask:
@@ -1597,7 +1606,8 @@
     gap: 0 1rem;
     height: var(--tail);
     padding: 1.25rem 1.5rem;
-    background: linear-gradient(90deg, var(--rule) 55%, #0000 0) 1.25rem 0 / 0.875rem 2px repeat-x;
+    background: linear-gradient(90deg, var(--tear-line, var(--rule)) 55%, #0000 0) 1.25rem 0 /
+      0.875rem 2px repeat-x;
   }
   .lp .ticket-price b {
     font-size: 3.5rem;
@@ -1884,5 +1894,15 @@
   .lp *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* The narrowest phones: the price note takes two lines, so the stub grows with it */
+@media (max-width: 22.5rem) {
+  .lp .ticket {
+    --tail: 12.75rem;
+  }
+  .lp .ticket-price b {
+    font-size: 3rem;
   }
 }

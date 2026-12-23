@@ -149,8 +149,11 @@ export function LandingCourses() {
                   </div>
                 </dl>
               </div>
-              <div className="ticket-stub">
-                <p className="ticket-price" data-included={course.priceMinor === 0 || undefined}>
+              <div className="ticket-stub" data-free={course.openToAll}>
+                <p
+                  className="ticket-price"
+                  data-included={(course.priceMinor === 0 && !course.openToAll) || undefined}
+                >
                   <b>
                     {course.openToAll
                       ? "Free"
