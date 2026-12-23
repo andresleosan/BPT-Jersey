@@ -2,7 +2,7 @@ export type ScheduleEntry = {
   location: "Town" | "West";
   days: string;
   time: string;
-  discipline: "Gi" | "No-Gi" | "Jiu-Jitsu";
+  discipline: "Gi" | "No-Gi" | "Jiu-Jitsu" | "MMA" | "Open mat";
   level: string;
 };
 
@@ -36,7 +36,7 @@ export type MerchandiseCategory = {
 };
 
 export const academyContent = {
-  lastVerified: "2026-09-26",
+  lastVerified: "2026-12-23",
   sources: [
     "https://bptjersey.com/",
     "https://bptjersey.com/classes",
@@ -71,56 +71,119 @@ export const academyContent = {
       days: "Monday and Wednesday",
       time: "06:00-07:00",
       discipline: "No-Gi",
-      level: "All levels",
+      level: "Adults",
     },
     {
       location: "Town",
       days: "Monday and Wednesday",
       time: "07:00-08:00",
       discipline: "Gi",
-      level: "Beginners and all levels",
+      level: "Adults",
+    },
+    {
+      location: "Town",
+      days: "Monday",
+      time: "15:30-16:15",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 3 to 6",
+    },
+    {
+      location: "Town",
+      days: "Wednesday",
+      time: "15:30-16:15",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 7 to 9",
+    },
+    {
+      location: "Town",
+      days: "Monday",
+      time: "16:30-17:15",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 7 to 9 and 10 to 12",
+    },
+    {
+      location: "Town",
+      days: "Wednesday",
+      time: "16:30-17:15",
+      discipline: "No-Gi",
+      level: "Kids 7 to 9 and 10 to 12",
     },
     {
       location: "Town",
       days: "Monday and Wednesday",
       time: "17:30-18:30",
       discipline: "Gi",
-      level: "Beginners",
-    },
-    {
-      location: "Town",
-      days: "Monday and Wednesday",
-      time: "18:30-19:30",
-      discipline: "No-Gi",
-      level: "All levels",
+      level: "Adults",
     },
     {
       location: "Town",
       days: "Tuesday and Thursday",
       time: "12:00-13:00",
       discipline: "Gi",
-      level: "Beginners and all levels",
+      level: "Adults",
     },
     {
       location: "Town",
       days: "Tuesday and Thursday",
       time: "17:30-18:30",
-      discipline: "Gi",
-      level: "All levels",
+      discipline: "No-Gi",
+      level: "Adults",
     },
     {
       location: "Town",
       days: "Tuesday and Thursday",
       time: "18:30-19:30",
-      discipline: "No-Gi",
-      level: "Beginners",
+      discipline: "MMA",
+      level: "Adults",
+    },
+    {
+      location: "Town",
+      days: "Saturday",
+      time: "09:00-09:45",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 3 to 6",
+    },
+    {
+      location: "Town",
+      days: "Saturday",
+      time: "10:00-10:45",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 7 to 9",
+    },
+    {
+      location: "Town",
+      days: "Saturday",
+      time: "11:00-12:00",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 10 to 12",
+    },
+    {
+      location: "Town",
+      days: "Saturday",
+      time: "12:00-13:00",
+      discipline: "Open mat",
+      level: "Free practice",
+    },
+    {
+      location: "West",
+      days: "Tuesday",
+      time: "17:30-18:15",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 3 to 7",
+    },
+    {
+      location: "West",
+      days: "Thursday",
+      time: "17:30-18:15",
+      discipline: "Jiu-Jitsu",
+      level: "Kids 8 to 12",
     },
     {
       location: "West",
       days: "Tuesday and Thursday",
       time: "18:30-19:30",
-      discipline: "Jiu-Jitsu",
-      level: "All levels",
+      discipline: "Gi",
+      level: "Adults",
     },
   ] satisfies readonly ScheduleEntry[],
   programs: [
@@ -139,7 +202,7 @@ export const academyContent = {
       label: "Beginners",
       title: "Beginners",
       description:
-        "At Town, beginner classes run on Monday and Wednesday at 07:00 and 17:30, and on Tuesday and Thursday at 12:00 and 18:30. No experience needed.",
+        "No experience needed. A coach will help you pick the right class to start with.",
     },
   ] satisfies readonly ProgramItem[],
   instructors: [

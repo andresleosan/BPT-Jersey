@@ -44,7 +44,7 @@ export function describePlanAccess(
   return `${classes} · ${openMat} at ${sites(plan.openMatSites)}`;
 }
 
-/** Plans the web must not offer yet: production still has to learn them (functions deploy). */
+/** Plans the enrolment form must not offer yet: production still has to learn them (functions deploy). */
 export const unreleasedPlanIds: readonly string[] = ["town-adult-2x"];
 
 export type PlanGroup = Readonly<{ title: string; plans: readonly PlanDraft[] }>;
@@ -53,9 +53,7 @@ export function publicPlanGroups(site?: Site): readonly PlanGroup[] {
   // Administrative plans (Transit Free) are owner-assigned only and never advertised publicly.
   const live = PLAN_CATALOG.filter(
     (plan) =>
-      !retiredPlanIds.includes(plan.planId) &&
-      !administrativePlanIds.includes(plan.planId) &&
-      !unreleasedPlanIds.includes(plan.planId),
+      !retiredPlanIds.includes(plan.planId) && !administrativePlanIds.includes(plan.planId),
   );
   const only = (value: Site) =>
     live.filter((plan) => plan.classSites.length === 1 && plan.classSites[0] === value);

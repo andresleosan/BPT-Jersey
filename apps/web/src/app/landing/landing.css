@@ -795,7 +795,7 @@
   row-gap: 0.75rem;
 }
 .lp .days {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   column-gap: 0.75rem;
 }
 .lp .board {
@@ -844,7 +844,21 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
-.lp .slot-site {
+.lp .slot b {
+  white-space: nowrap;
+}
+@media (min-width: 48.01rem) and (max-width: 80rem) {
+  .lp .slot {
+    padding-inline: 0.75rem;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .lp .slot b {
+    font-size: 1.75rem;
+  }
+  .lp .slot-site {
+    letter-spacing: 0.06em;
+    text-align: right;
+  }
 }
 .lp .slot-what {
   grid-column: 1 / -1;
@@ -859,6 +873,15 @@
 }
 .lp .slot[data-kind="Jiu-Jitsu"] {
   background: #d8d3f3;
+}
+.lp .slot[data-kind="MMA"],
+.lp .week-key [data-kind="MMA"] dt {
+  background: var(--ink);
+  color: var(--white);
+}
+.lp .slot[data-kind="Open mat"] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--purple);
 }
 .lp .slot[data-next] {
   background: var(--lime);

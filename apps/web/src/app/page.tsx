@@ -13,7 +13,6 @@ import { LandingEffects } from "./landing/landing-effects";
 import { LandingPrices } from "./landing/landing-prices";
 import { LandingTimetable } from "./landing/landing-timetable";
 import { NextClassTicket } from "./landing/next-class-ticket";
-import { forBeginners, landingClasses, weekdays } from "./landing/schedule";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -43,24 +42,12 @@ const sections = [
   { href: "#locations", label: "Locations" },
 ] as const;
 
-/** "Mon and Wed" -> the beginner start times on those days, from the published timetable. */
-const beginnerTimes = [...new Set(landingClasses.map((entry) => entry.days.join()))].map(
-  (days) => ({
-    days: days
-      .split(",")
-      .map((day) => weekdays[Number(day)])
-      .join(" and "),
-    times: landingClasses
-      .filter((entry) => entry.days.join() === days && forBeginners(entry))
-      .map((entry) => entry.start),
-  }),
-);
-
 const programmes = [
   {
     title: "Beginners",
-    description: "No experience needed. Beginner classes run at Town, four days a week.",
-    facts: beginnerTimes.map(({ days, times }) => ({ name: days, value: times.join(", ") })),
+    description:
+      "No experience needed. Come to a free class first, and a coach will help you pick the right one to start with.",
+    facts: [],
     href: "/enrol",
     action: "Book a free class",
   },
@@ -226,7 +213,7 @@ export default function HomePage() {
             <h2 data-r="rise" id="timetable-title">
               The week on the mat
             </h2>
-            <p>Before work, at lunch, or after it. Every class lasts one hour.</p>
+            <p>Adult classes last one hour. Most kids classes last 45 minutes.</p>
           </div>
           <LandingTimetable />
           <dl className="week-key">
@@ -237,6 +224,10 @@ export default function HomePage() {
             <div data-kind="No-Gi">
               <dt>No-Gi</dt>
               <dd>Trained without it, in a rashguard and shorts.</dd>
+            </div>
+            <div data-kind="MMA">
+              <dt>MMA</dt>
+              <dd>Mixed martial arts.</dd>
             </div>
           </dl>
           <p className="week-note">{academyContent.notes.booking}</p>

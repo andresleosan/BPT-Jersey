@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
   classDays,
-  forBeginners,
+  forKids,
   landingClasses,
   minutes,
   nextClass,
@@ -14,21 +14,27 @@ import {
 } from "./schedule";
 
 const filters = [
-  { key: "all", label: "All classes" },
-  { key: "beginners", label: "Beginners" },
+  { key: "all", label: "All" },
+  { key: "adults", label: "Adults" },
+  { key: "kids", label: "Kids" },
   { key: "Town", label: "Town" },
   { key: "West", label: "West" },
 ] as const;
 type Filter = (typeof filters)[number]["key"];
 
 const bands = [
-  { key: "early", label: "Before work", from: 0, to: 10 * 60 },
-  { key: "midday", label: "At lunch", from: 10 * 60, to: 15 * 60 },
-  { key: "late", label: "After work", from: 15 * 60, to: 24 * 60 },
+  { key: "early", label: "Morning", from: 0, to: 12 * 60 },
+  { key: "midday", label: "Midday", from: 12 * 60, to: 15 * 60 },
+  { key: "late", label: "Afternoon and evening", from: 15 * 60, to: 24 * 60 },
 ] as const;
 
 const matches = (entry: LandingClass, filter: Filter) =>
-  filter === "all" ? true : filter === "beginners" ? forBeginners(entry) : entry.site === filter;
+  filter === "all" ||
+  (filter === "kids"
+    ? forKids(entry)
+    : filter === "adults"
+      ? !forKids(entry)
+      : entry.site === filter);
 
 const inBand = (day: number, band: (typeof bands)[number]) =>
   landingClasses
@@ -70,7 +76,7 @@ export function LandingTimetable() {
           ))}
         </div>
         <p aria-live="polite" className="week-count">
-          {total} classes a week
+          {total} sessions a week
         </p>
       </div>
       <div className="board">

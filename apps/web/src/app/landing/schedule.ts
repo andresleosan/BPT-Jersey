@@ -37,7 +37,7 @@ export const landingClasses: readonly LandingClass[] = academyContent.schedule.m
 export const classDays = [...new Set(landingClasses.flatMap((entry) => entry.days))].sort();
 
 export const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-export const forBeginners = (entry: LandingClass) => /Beginners/u.test(entry.level);
+export const forKids = (entry: LandingClass) => /^Kids/u.test(entry.level);
 
 function jerseyNow(): { day: number; minute: number } {
   const parts = Object.fromEntries(
