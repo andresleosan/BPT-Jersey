@@ -334,6 +334,44 @@ describe("CityPay sandbox", () => {
 });
 
 describe("CityPay production configuration", () => {
+  it("binds both MCP licences and refuses a missing client credential in split mode", async () => {
+    vi.stubEnv("FUNCTIONS_EMULATOR", undefined);
+    vi.stubEnv("FIRESTORE_EMULATOR_HOST", undefined);
+    vi.stubEnv("GCLOUD_PROJECT", "bptjersey-f5a25");
+    vi.stubEnv("CITYPAY_LIVE_ACADEMY_ID", config.academyId);
+    vi.stubEnv("CITYPAY_LIVE_CLIENT_ID", config.clientId);
+    vi.stubEnv("CITYPAY_LIVE_MERCHANT_ID", String(config.merchantId));
+    vi.stubEnv("CITYPAY_LIVE_POSTBACK_URL", config.postbackUrl);
+    vi.stubEnv("CITYPAY_LIVE_LICENCE_KEY", config.licenceKey);
+    vi.stubEnv("CITYPAY_LIVE_SEPARATE_CLIENT_LICENCE", "true");
+    vi.stubEnv("CITYPAY_LIVE_CLIENT_LICENCE_KEY", undefined);
+    vi.stubEnv("CITYPAY_LIVE_CHECKOUT_MODE", "pilot");
+    vi.stubEnv("CITYPAY_LIVE_PILOT_USER_IDS", openCheckout.requestedBy);
+    vi.resetModules();
+    const { cityPayLiveSecrets, configuredCityPayLive } = await import("./citypay-sandbox.js");
+    expect(cityPayLiveSecrets.map((secret) => secret.name)).toEqual([
+      "CITYPAY_LIVE_LICENCE_KEY",
+      "CITYPAY_LIVE_CLIENT_LICENCE_KEY",
+    ]);
+    expect(configuredCityPayLive(config.academyId, openCheckout.requestedBy)).toBeUndefined();
+    vi.stubEnv("CITYPAY_LIVE_CLIENT_LICENCE_KEY", "synthetic-client-licence");
+    const fetch = sandboxFetch({
+      mode: "live",
+      result: 1,
+      token: "synthetic",
+      url: openCheckout.checkoutUrl,
+    });
+    const provider = configuredCityPayLive(config.academyId, openCheckout.requestedBy);
+    await provider!.createCheckout(
+      { ...openCheckout, provider: "citypay" },
+      "https://www.bptjersey.com/account/billing",
+    );
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).licencekey).toBe(
+      "synthetic-client-licence",
+    );
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).merchantid).toBe(config.merchantId);
+  });
+
   it("keeps live checkout off by default and confines pilot checkout to the configured payer", async () => {
     vi.stubEnv("FUNCTIONS_EMULATOR", undefined);
     vi.stubEnv("FIRESTORE_EMULATOR_HOST", undefined);

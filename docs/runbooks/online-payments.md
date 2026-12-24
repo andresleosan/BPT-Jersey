@@ -118,6 +118,13 @@ Client ID, Merchant ID and a permanent HTTPS webhook URL in the corresponding
 `CITYPAY_LIVE_POSTBACK_URL` backend variables. Provision the `CITYPAY_LIVE_LICENCE_KEY` secret
 separately in Secret Manager before deploying the functions that bind it.
 
+For separate MCP client and merchant licences, set
+`CITYPAY_LIVE_SEPARATE_CLIENT_LICENCE=true` during function discovery and at runtime.
+Bind `CITYPAY_LIVE_CLIENT_LICENCE_KEY` in Secret Manager for API authentication and
+`CITYPAY_LIVE_LICENCE_KEY` for the merchant postback. In this mode a missing client
+licence disables the provider. Verify the licence roles with CityPay before switching
+the mode. Check the bindings on options, preparation, refresh and webhook revisions.
+
 The default mode is closed. Set `CITYPAY_LIVE_CHECKOUT_MODE=pilot` with
 `CITYPAY_LIVE_PILOT_USER_IDS` (comma-separated Firebase UIDs) to offer new card checkouts to
 invited payers. During the pilot BPT displays an English testing notice. Server-side access

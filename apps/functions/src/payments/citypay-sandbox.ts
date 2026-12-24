@@ -16,8 +16,12 @@ const endpoints = {
 } as const;
 // Declared only once CityPay is configured: a declared secret that does not exist blocks every
 // functions deploy, payments or not.
+const separateClientLicence = process.env.CITYPAY_LIVE_SEPARATE_CLIENT_LICENCE === "true";
 export const cityPayLiveSecrets = process.env.CITYPAY_LIVE_ACADEMY_ID
-  ? [defineSecret("CITYPAY_LIVE_LICENCE_KEY")]
+  ? [
+      defineSecret("CITYPAY_LIVE_LICENCE_KEY"),
+      ...(separateClientLicence ? [defineSecret("CITYPAY_LIVE_CLIENT_LICENCE_KEY")] : []),
+    ]
   : [];
 const checkoutReference = z.string().regex(/^checkout-[0-9a-f]{40}$/u);
 const minorAmount = z.number().int().positive().max(100_000_000);
@@ -347,6 +351,7 @@ export function configuredCityPayLive(
     process.env.FUNCTIONS_EMULATOR === "true" ||
     process.env.FIRESTORE_EMULATOR_HOST ||
     process.env.GCLOUD_PROJECT !== liveProject ||
+    (separateClientLicence && !process.env.CITYPAY_LIVE_CLIENT_LICENCE_KEY) ||
     !process.env.CITYPAY_LIVE_ACADEMY_ID ||
     (academyId !== undefined && academyId !== process.env.CITYPAY_LIVE_ACADEMY_ID)
   )
@@ -355,6 +360,9 @@ export function configuredCityPayLive(
     academyId: process.env.CITYPAY_LIVE_ACADEMY_ID,
     clientId: process.env.CITYPAY_LIVE_CLIENT_ID,
     licenceKey: process.env.CITYPAY_LIVE_LICENCE_KEY,
+    clientLicenceKey: separateClientLicence
+      ? process.env.CITYPAY_LIVE_CLIENT_LICENCE_KEY
+      : undefined,
     merchantId: Number(process.env.CITYPAY_LIVE_MERCHANT_ID),
     postbackUrl: process.env.CITYPAY_LIVE_POSTBACK_URL,
   });
