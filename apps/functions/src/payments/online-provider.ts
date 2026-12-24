@@ -18,6 +18,7 @@ export type OnlinePaymentProvider = Readonly<{
   safeCheckoutRetry?: false;
   acceptsNewCheckouts?: boolean;
   checkoutMode?: OnlineCheckoutMode;
+  checkConnection?: () => Promise<void>;
   createCheckout: (
     checkout: CheckoutRecord,
     returnUrl: string,

@@ -17,6 +17,26 @@ import {
 const options = { ...browserAdminCallableOptions, consumeAppCheckToken: true };
 const providerOptions = { ...options, secrets: cityPayLiveSecrets };
 
+// Check the deployed network and secret bindings once per cold start during commissioning.
+if (
+  process.env.K_SERVICE &&
+  process.env.FUNCTION_TARGET === "getOnlinePaymentOptions" &&
+  process.env.CITYPAY_LIVE_CHECKOUT_MODE === "off" &&
+  process.env.CITYPAY_LIVE_CHECK_CONNECTION === "true"
+) {
+  const provider = getOnlinePaymentProvider();
+  if (provider.name === "citypay" && provider.checkConnection) {
+    try {
+      await provider.checkConnection();
+      console.info("CityPay readiness: authenticated, ping OK, active GBP merchant verified");
+    } catch {
+      console.error("CityPay readiness: connection or merchant verification failed");
+    }
+  } else {
+    console.error("CityPay readiness: missing configuration");
+  }
+}
+
 function publicCheckout(
   record: CheckoutRecord,
   allowResume: boolean,

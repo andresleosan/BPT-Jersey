@@ -398,6 +398,20 @@ describe("CityPay production configuration", () => {
     expect(paused.inspectCheckout).toBeTypeOf("function");
     expect(fetch).not.toHaveBeenCalled();
 
+    const probe = sandboxFetch({ code: "044" });
+    probe.mockResolvedValueOnce(
+      Response.json({
+        clientid: config.clientId,
+        merchants: [{ merchantid: config.merchantId, currency: "GBP", status: "A" }],
+      }),
+    );
+    await expect(paused.checkConnection!()).resolves.toBeUndefined();
+    expect(probe.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.citypay.com/v6/authenticate",
+      "https://api.citypay.com/v6/ping",
+      "https://api.citypay.com/v6/merchants/test-client",
+    ]);
+    vi.stubGlobal("fetch", fetch);
     vi.stubEnv("CITYPAY_LIVE_CHECKOUT_MODE", "pilot");
     expect(getOnlinePaymentProvider(config.academyId, "other-payer").acceptsNewCheckouts).toBe(
       false,

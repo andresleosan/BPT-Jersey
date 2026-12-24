@@ -116,7 +116,11 @@ function createCityPayProvider(
     apiKey?: string,
   ): Promise<T> {
     // Status URLs contain a Paylink token. Never log the URL, payload or raw exception.
-    const operation = path.endsWith("/status") ? "status" : path;
+    const operation = path.startsWith("/v6/merchants/")
+      ? "merchants"
+      : path.endsWith("/status")
+        ? "status"
+        : path;
     const signal = AbortSignal.timeout(8000);
     let status: number | undefined;
     let code: string | undefined;
@@ -141,8 +145,8 @@ function createCityPayProvider(
       stage = code ? "provider" : "invalid_response";
       return schema.parse(data);
     } catch {
-      if (mode === "test") {
-        console.warn("CityPay sandbox request failed", {
+      if (mode === "test" || checkoutMode === "off") {
+        console.warn(`CityPay ${checkoutMode} request failed`, {
           operation,
           stage: signal.aborted ? "timeout" : stage,
           status,
@@ -220,6 +224,30 @@ function createCityPayProvider(
     safeCheckoutRetry: false,
     acceptsNewCheckouts,
     checkoutMode,
+    async checkConnection() {
+      const key = await authenticate();
+      await request("/v6/ping", z.object({ code: z.literal("044") }), {}, key);
+      const account = await request(
+        "/v6/merchants/" + encodeURIComponent(config.clientId),
+        z.object({
+          clientid: z.literal(config.clientId),
+          merchants: z.array(
+            z.object({ merchantid: z.number(), currency: z.string(), status: z.string() }),
+          ),
+        }),
+        undefined,
+        key,
+      );
+      if (
+        !account.merchants.some(
+          (merchant) =>
+            merchant.merchantid === config.merchantId &&
+            merchant.currency === "GBP" &&
+            merchant.status === "A",
+        )
+      )
+        throw new Error("Active GBP merchant unavailable");
+    },
     async createCheckout(checkout, billingReturnUrl) {
       if (!acceptsNewCheckouts) throw new Error("CityPay checkout is paused");
       const identifier = assertCheckout(checkout);
