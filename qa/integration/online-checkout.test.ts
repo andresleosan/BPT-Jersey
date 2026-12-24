@@ -140,10 +140,31 @@ describe.skipIf(!localEmulator)("online invoice checkout against the Firestore e
       method: "debit_card",
       occurredAt: "2026-12-01T10:01:00.000Z",
     };
-    await Promise.all([
+    // Hold the return-page lookup open until both webhook deliveries can race it.
+    const inspecting = deferred<void>();
+    const release = deferred<void>();
+    const refresh = refreshOnlineCheckout(
+      db,
+      actor,
+      { invoiceId: invoice.invoiceId },
+      {
+        ...provider,
+        async inspectCheckout() {
+          inspecting.resolve();
+          await release.promise;
+          return { status: "succeeded", event };
+        },
+      },
+      finance,
+    );
+    await Promise.race([inspecting.promise, refresh]);
+    release.resolve();
+    const [result] = await Promise.all([
+      refresh,
       settleOnlinePayment(db, finance, provider, event),
       settleOnlinePayment(db, finance, provider, event),
     ]);
+    expect(result.checkout?.status).toBe("succeeded");
 
     const [invoiceView, payments, savedCheckout, events, outbox, lock] = await Promise.all([
       finance.getInvoice({ academyId: actor.academyId }, invoice.invoiceId),

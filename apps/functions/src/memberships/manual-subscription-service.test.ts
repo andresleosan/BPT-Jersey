@@ -337,6 +337,35 @@ describe("office subscription settlements", () => {
       h.records.get(base + "membershipAdministration/" + saved.membershipId)?.complimentary,
     ).toBe(true);
   });
+  it("protects an open invoice until the online checkout releases its lock", async () => {
+    const h = harness();
+    const command = input({ kind: "unpaid", amountMinor: 6000 });
+    const pending = await saveManualSubscription(h.db, actor, command);
+    const update = {
+      ...command,
+      operation: "update" as const,
+      requestId: randomUUID(),
+      membershipId: pending.membershipId,
+      expectedUpdatedAt: pending.updatedAt,
+    };
+    const lockPath = base + "paymentInvoiceLocks/manual-" + command.requestId;
+    h.records.set(lockPath, { checkoutId: "active-checkout" });
+    const before = structuredClone(h.records);
+    for (const settlement of [
+      paid,
+      command.settlement,
+      { kind: "complimentary", reason: "Office scholarship" } as const,
+    ]) {
+      await expect(saveManualSubscription(h.db, actor, { ...update, settlement })).rejects.toThrow(
+        "An online payment is in progress",
+      );
+      expect(h.records).toEqual(before);
+    }
+    h.records.delete(lockPath);
+    await expect(
+      saveManualSubscription(h.db, actor, { ...update, settlement: paid }),
+    ).resolves.toMatchObject({ status: "active" });
+  });
   it("settles an unpaid period and activates the same membership without a second invoice", async () => {
     const h = harness();
     const command = input({ kind: "unpaid", amountMinor: 6000 });

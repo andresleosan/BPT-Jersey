@@ -273,6 +273,10 @@ export async function saveManualSubscriptionInTransaction(
       fail("Settle other outstanding invoices in Billing first.");
     const reuseInvoice = input.operation === "update" && oldInvoice?.status === "open";
     const invoiceId = reuseInvoice ? oldInvoice.invoiceId : `manual-${input.requestId}`;
+    if (reuseInvoice && settlement.kind !== "unchanged") {
+      const lock = await tx.get(ref("paymentInvoiceLocks", invoiceId));
+      if (lock.exists) fail("An online payment is in progress for this invoice.");
+    }
     let paymentId =
       settlement.kind === "paid"
         ? `payment-${createHash("sha256").update(`${actor.academyId}:${settlement.reference}`).digest("hex").slice(0, 40)}`
