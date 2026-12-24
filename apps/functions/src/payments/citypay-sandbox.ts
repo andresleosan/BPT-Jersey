@@ -61,6 +61,12 @@ const approvedPostback = z.object({
   sha256: z.string().regex(/^[A-Za-z0-9+/]{43}=$/u),
 });
 
+const notificationHint = z.object({
+  identifier: checkoutReference,
+  merchantid: merchantId,
+  mode: z.enum(["test", "live"]),
+});
+
 const retrievedTransaction = z.object({
   authcode: authCode,
   amount_value: minorAmount,
@@ -318,6 +324,15 @@ function createCityPayProvider(
         throw new CityPayVerificationUnavailable();
       }
     },
+    notificationLookup(rawBody) {
+      try {
+        const hint = notificationHint.parse(JSON.parse(rawBody.toString("utf8")));
+        if (hint.merchantid !== config.merchantId || hint.mode !== mode) return null;
+        return { academyId: config.academyId, checkoutId: hint.identifier };
+      } catch {
+        return null;
+      }
+    },
     async verifyWebhook(rawBody) {
       const postback = approvedPostback.safeParse(JSON.parse(rawBody.toString("utf8")));
       if (
@@ -329,15 +344,18 @@ function createCityPayProvider(
         throw new Error("Invalid CityPay postback");
       const { amount, authcode, errorcode, identifier, merchantid, transno, sha256 } =
         postback.data;
-      const expected = createHash("sha256")
-        .update(
-          [authcode, amount, errorcode, merchantid, transno, identifier, config.licenceKey].join(
-            "",
-          ),
-        )
-        .digest();
-      if (!timingSafeEqual(expected, Buffer.from(sha256, "base64")))
-        throw new Error("Invalid CityPay postback");
+      const signedFields = [authcode, amount, errorcode, merchantid, transno, identifier].join("");
+      const received = Buffer.from(sha256, "base64");
+      const licences = new Set([config.licenceKey, config.clientLicenceKey ?? config.licenceKey]);
+      const matches = Array.from(licences, (licence) =>
+        timingSafeEqual(
+          createHash("sha256")
+            .update(signedFields + licence)
+            .digest(),
+          received,
+        ),
+      );
+      if (!matches.includes(true)) throw new Error("Invalid CityPay postback");
 
       // The digest excludes currency, settlement status, timestamp and funding type.
       try {

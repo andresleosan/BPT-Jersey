@@ -10,6 +10,7 @@ import {
   listOnlineCheckouts,
   paymentActor,
   prepareOnlineCheckout,
+  recoverNotifiedPayment,
   refreshOnlineCheckout,
   settleOnlinePayment,
 } from "./online-checkout.js";
@@ -117,8 +118,18 @@ export const onlinePaymentWebhook = onRequest(
         response.status(503).send("Payment notification could not be verified yet.");
         return;
       }
-      response.status(400).send("Invalid payment notification.");
-      return;
+      try {
+        event = await recoverNotifiedPayment(getFirestore(), provider, request.rawBody);
+      } catch {
+        response.status(503).send("Payment status could not be verified yet.");
+        return;
+      }
+      if (!event) {
+        console.warn("Payment notification rejected: no verified payment");
+        response.status(400).send("Invalid payment notification.");
+        return;
+      }
+      console.info("Payment confirmed by independent Paylink and transaction lookup");
     }
     try {
       await settleOnlinePayment(getFirestore(), financeCallableServices().store, provider, event);

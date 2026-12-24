@@ -17,6 +17,7 @@ import {
   verifiedPaymentEventSchema,
   type CheckoutRecord,
   type BillingDetails,
+  type VerifiedPaymentEvent,
 } from "@bpt-jersey/domain/payments";
 import type { UserActorContext } from "@bpt-jersey/domain";
 import type { FinanceStore } from "../finance/finance-service.js";
@@ -29,8 +30,7 @@ import type { OnlinePaymentProvider } from "./online-provider.js";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
 const denied = () => new HttpsError("permission-denied", "Payment access is unavailable.");
-const root = (actor: Pick<UserActorContext, "academyId">) =>
-  `academies/${idSchema.parse(actor.academyId)}`;
+const root = (actor: { academyId: string }) => `academies/${idSchema.parse(actor.academyId)}`;
 
 export async function paymentActor(request: CallableRequest<unknown>, officeOnly = false) {
   const actor = requireUserActor(request);
@@ -399,6 +399,47 @@ export async function refreshOnlineCheckout(
     tx.delete(lockRef);
     return { checkout: next };
   });
+}
+
+// A rejected notification can only prompt a status check. All settlement data must come
+// from the authenticated provider lookup using the token stored when the link was issued.
+export async function recoverNotifiedPayment(
+  db: Firestore,
+  provider: OnlinePaymentProvider,
+  rawBody: Buffer,
+): Promise<VerifiedPaymentEvent | null> {
+  const hint = provider.notificationLookup?.(rawBody);
+  if (!hint || !provider.inspectCheckout) return null;
+  const base = root(hint);
+  const snapshot = await db.doc(`${base}/onlineCheckouts/${idSchema.parse(hint.checkoutId)}`).get();
+  const parsed = checkoutRecordSchema.safeParse(snapshot.data());
+  if (!parsed.success) return null;
+  const checkout = parsed.data;
+  if (
+    checkout.academyId !== hint.academyId ||
+    checkout.checkoutId !== hint.checkoutId ||
+    checkout.provider !== provider.name ||
+    !checkout.providerToken ||
+    !["requires_action", "processing"].includes(checkout.status)
+  )
+    return null;
+  const lock = await db
+    .doc(`${base}/paymentInvoiceLocks/${idSchema.parse(checkout.invoiceId)}`)
+    .get();
+  if (lock.get("checkoutId") !== checkout.checkoutId) return null;
+  const result = await provider.inspectCheckout(checkout);
+  if (result.status !== "succeeded") return null;
+  const { event } = result;
+  if (
+    event.status !== "succeeded" ||
+    event.academyId !== checkout.academyId ||
+    event.checkoutId !== checkout.checkoutId ||
+    event.providerCheckoutId !== checkout.providerCheckoutId ||
+    event.amountMinor !== checkout.amountMinor ||
+    event.currency !== checkout.currency
+  )
+    return null;
+  return event;
 }
 
 /** Called exclusively after provider verification. Retried delivery resumes after any lost response. */

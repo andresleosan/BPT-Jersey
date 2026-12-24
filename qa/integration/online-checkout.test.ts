@@ -16,6 +16,7 @@ import {
 } from "../../apps/functions/src/finance/finance-service.js";
 import {
   prepareOnlineCheckout,
+  recoverNotifiedPayment,
   refreshOnlineCheckout,
   settleOnlinePayment,
 } from "../../apps/functions/src/payments/online-checkout.js";
@@ -140,6 +141,40 @@ describe.skipIf(!localEmulator)("online invoice checkout against the Firestore e
       method: "debit_card",
       occurredAt: "2026-12-01T10:01:00.000Z",
     };
+    const raw = Buffer.from("untrusted notification");
+    const recovery: OnlinePaymentProvider = {
+      ...provider,
+      notificationLookup: () => ({ academyId: actor.academyId, checkoutId: checkout.checkoutId }),
+      inspectCheckout: async (saved) => {
+        expect(saved.providerToken).toBe(session.providerToken);
+        return { status: "succeeded", event };
+      },
+    };
+    await expect(
+      recoverNotifiedPayment(
+        db,
+        {
+          ...recovery,
+          inspectCheckout: async () => ({ status: "pending" }),
+        },
+        raw,
+      ),
+    ).resolves.toBeNull();
+    await expect(
+      recoverNotifiedPayment(
+        db,
+        {
+          ...recovery,
+          inspectCheckout: async () => ({
+            status: "succeeded",
+            event: { ...event, amountMinor: 1 },
+          }),
+        },
+        raw,
+      ),
+    ).resolves.toBeNull();
+    const recovered = await recoverNotifiedPayment(db, recovery, raw);
+    expect(recovered).toEqual(event);
     // Hold the return-page lookup open until both webhook deliveries can race it.
     const inspecting = deferred<void>();
     const release = deferred<void>();
@@ -161,10 +196,11 @@ describe.skipIf(!localEmulator)("online invoice checkout against the Firestore e
     release.resolve();
     const [result] = await Promise.all([
       refresh,
-      settleOnlinePayment(db, finance, provider, event),
+      settleOnlinePayment(db, finance, provider, recovered!),
       settleOnlinePayment(db, finance, provider, event),
     ]);
     expect(result.checkout?.status).toBe("succeeded");
+    await expect(recoverNotifiedPayment(db, recovery, raw)).resolves.toBeNull();
 
     const [invoiceView, payments, savedCheckout, events, outbox, lock] = await Promise.all([
       finance.getInvoice({ academyId: actor.academyId }, invoice.invoiceId),

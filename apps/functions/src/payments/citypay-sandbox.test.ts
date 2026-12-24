@@ -40,12 +40,10 @@ const transaction = {
   result_id: 1,
 };
 
-function body(fields = {}) {
+function body(fields = {}, licence = config.licenceKey) {
   const { authcode, amount, errorcode, merchantid, transno, identifier } = notification;
   const sha256 = createHash("sha256")
-    .update(
-      [authcode, amount, errorcode, merchantid, transno, identifier, config.licenceKey].join(""),
-    )
+    .update([authcode, amount, errorcode, merchantid, transno, identifier, licence].join(""))
     .digest("base64");
   return Buffer.from(JSON.stringify({ ...notification, sha256, ...fields }));
 }
@@ -97,6 +95,27 @@ const openCheckout = {
 };
 
 describe("CityPay reconciliation", () => {
+  it("verifies a client-signed callback and rejects unrelated notification hints", async () => {
+    const provider = createCityPaySandboxProvider({
+      ...config,
+      clientLicenceKey: "test-client-only",
+    });
+    sandboxFetch({ auths: [transaction] });
+    await expect(provider.verifyWebhook(body({}, "test-client-only"), {})).resolves.toMatchObject({
+      checkoutId,
+    });
+    expect(provider.notificationLookup?.(body())).toEqual({
+      academyId: config.academyId,
+      checkoutId,
+    });
+    expect(provider.notificationLookup?.(body({ mode: "live" }))).toBeNull();
+    expect(provider.notificationLookup?.(body({ merchantid: 87654321 }))).toBeNull();
+    expect(provider.notificationLookup?.(Buffer.from("invalid"))).toBeNull();
+    await expect(provider.verifyWebhook(body({}, "unrelated"), {})).rejects.toThrow(
+      "Invalid CityPay postback",
+    );
+  });
+
   it("uses a separate sandbox client licence while verifying the merchant signature", async () => {
     const fetch = sandboxFetch({ auths: [transaction] });
     const provider = createCityPaySandboxProvider({

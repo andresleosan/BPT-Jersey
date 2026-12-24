@@ -28,6 +28,7 @@ export type OnlinePaymentProvider = Readonly<{
     checkoutUrl: string;
   }>;
   inspectCheckout?: (checkout: CheckoutRecord) => Promise<PaymentCheckoutInspection>;
+  notificationLookup?: (rawBody: Buffer) => { academyId: string; checkoutId: string } | null;
   /** Verify the signature, transaction timestamp and merchant account before returning an event.
    * Never parse an unsigned body as a successful payment. Do not log this input. */
   verifyWebhook: (
