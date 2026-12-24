@@ -84,6 +84,17 @@ project with Firestore on loopback. Supply `CITYPAY_SANDBOX_ACADEMY_ID`, `CITYPA
 in the backend environment. Set `CITYPAY_SANDBOX_RETURN_URL` to the HTTPS billing preview to
 exercise the browser return. An omitted return URL keeps CityPay's confirmation page.
 
+If CityPay supplies a separate sandbox client licence for API authentication, set
+`CITYPAY_SANDBOX_CLIENT_LICENCE_KEY` in the emulator environment. The merchant licence
+continues to verify postbacks. With the optional variable absent, the adapter uses the
+original single-licence configuration. Confirm the scope of both licences with CityPay.
+
+For a failed attempt, inspect the emulator's `CityPay sandbox request failed` warning.
+It records the operation, failure stage, HTTP status and provider code when available.
+An authentication failure stops that request before Paylink creation. If the outcome of
+creation is uncertain, retain the invoice lock and ask CityPay to trace the checkout
+identifier and UTC timestamp before retrying.
+
 The adapter requests a hosted token from the CityPay sandbox and checks the response mode. After
 a signed approval, it retrieves the transaction from CityPay and matches its merchant, checkout
 reference, transaction number, authorisation code, GBP amount and method before settling.

@@ -33,6 +33,7 @@ const providerConfig = z.object({
   academyId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u),
   clientId: z.string().trim().min(1).max(64),
   licenceKey: z.string().trim().min(1).max(256),
+  clientLicenceKey: z.string().trim().min(1).max(256).optional(),
   merchantId,
   postbackUrl: httpsUrl,
   returnUrl: httpsUrl.optional(),
@@ -104,28 +105,56 @@ function createCityPayProvider(
   const mode = checkoutMode === "sandbox" ? "test" : "live";
   const { name, origin, approvalCode } = endpoints[mode];
 
-  async function request(path: string, body?: object, apiKey?: string): Promise<unknown> {
-    const response = await fetch(origin + path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(apiKey === undefined ? {} : { "cp-api-key": apiKey }),
-      },
-      body: JSON.stringify(body),
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) throw new Error("CityPay request failed");
-    return response.json();
+  async function request<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    body?: object,
+    apiKey?: string,
+  ): Promise<T> {
+    // Status URLs contain a Paylink token. Never log the URL, payload or raw exception.
+    const operation = path.endsWith("/status") ? "status" : path;
+    const signal = AbortSignal.timeout(8000);
+    let status: number | undefined;
+    let code: string | undefined;
+    let stage = "network";
+    try {
+      const response = await fetch(origin + path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(apiKey === undefined ? {} : { "cp-api-key": apiKey }),
+        },
+        body: JSON.stringify(body),
+        redirect: "error",
+        signal,
+      });
+      status = response.status;
+      stage = response.ok ? "invalid_json" : "http";
+      const data: unknown = await response.json();
+      const error = z.object({ code: z.string().regex(/^[A-Z][0-9]{3}$/u) }).safeParse(data);
+      if (error.success) code = error.data.code;
+      if (!response.ok) throw new Error();
+      stage = code ? "provider" : "invalid_response";
+      return schema.parse(data);
+    } catch {
+      if (mode === "test") {
+        console.warn("CityPay sandbox request failed", {
+          operation,
+          stage: signal.aborted ? "timeout" : stage,
+          status,
+          code,
+        });
+      }
+      throw new Error("CityPay request failed");
+    }
   }
 
   async function authenticate() {
-    return z.object({ key: z.string().min(1) }).parse(
-      await request("/v6/authenticate", {
-        clientid: config.clientId,
-        licencekey: config.licenceKey,
-      }),
-    ).key;
+    const credentials = await request("/v6/authenticate", z.object({ key: z.string().min(1) }), {
+      clientid: config.clientId,
+      licencekey: config.clientLicenceKey ?? config.licenceKey,
+    });
+    return credentials.key;
   }
 
   function assertCheckout(checkout: CheckoutRecord) {
@@ -141,8 +170,11 @@ function createCityPayProvider(
     amount: number,
     authcode?: string,
   ) {
-    const records = retrievalResponse.parse(
-      await request("/v6/retrieve", { merchantid: config.merchantId, transno }, apiKey),
+    const records = await request(
+      "/v6/retrieve",
+      retrievalResponse,
+      { merchantid: config.merchantId, transno },
+      apiKey,
     );
     const matches = records.auths
       .map((row) => retrievedTransaction.safeParse(row))
@@ -193,30 +225,29 @@ function createCityPayProvider(
         returnUrl.searchParams.set("payment", "return");
         returnUrl.searchParams.set("invoice", checkout.invoiceId);
       }
-      const session = createdSession.parse(
-        await request(
-          "/paylink/create",
-          {
-            merchantid: config.merchantId,
-            amount: checkout.amountMinor,
-            currency: checkout.currency,
-            identifier,
-            config: {
-              postback: config.postbackUrl,
-              postback_policy: "async",
-              ...(mode === "live" ? { options: ["BYPASS_PREAUTH"] } : {}),
-              ...(returnUrl
-                ? {
-                    redirect_success: `GET:${returnUrl.href}`,
-                    redirect_failure: `GET:${returnUrl.href}`,
-                    return_params: false,
-                    redirect_delay: 0,
-                  }
-                : {}),
-            },
+      const session = await request(
+        "/paylink/create",
+        createdSession,
+        {
+          merchantid: config.merchantId,
+          amount: checkout.amountMinor,
+          currency: checkout.currency,
+          identifier,
+          config: {
+            postback: config.postbackUrl,
+            postback_policy: "async",
+            ...(mode === "live" ? { options: ["BYPASS_PREAUTH"] } : {}),
+            ...(returnUrl
+              ? {
+                  redirect_success: `GET:${returnUrl.href}`,
+                  redirect_failure: `GET:${returnUrl.href}`,
+                  return_params: false,
+                  redirect_delay: 0,
+                }
+              : {}),
           },
-          await authenticate(),
-        ),
+        },
+        await authenticate(),
       );
       if (session.mode !== mode) throw new Error("CityPay checkout environment mismatch");
       return {
@@ -230,12 +261,11 @@ function createCityPayProvider(
       if (!checkout.providerToken) return { status: "pending" };
       try {
         const key = await authenticate();
-        const state = tokenStatus.parse(
-          await request(
-            `/paylink/${encodeURIComponent(checkout.providerToken)}/status`,
-            undefined,
-            key,
-          ),
+        const state = await request(
+          `/paylink/${encodeURIComponent(checkout.providerToken)}/status`,
+          tokenStatus,
+          undefined,
+          key,
         );
         if (state.identifier !== identifier || state.mid !== config.merchantId)
           throw new CityPayVerificationUnavailable();
@@ -299,6 +329,7 @@ export function configuredCityPaySandbox(academyId?: string): OnlinePaymentProvi
     academyId: process.env.CITYPAY_SANDBOX_ACADEMY_ID,
     clientId: process.env.CITYPAY_SANDBOX_CLIENT_ID,
     licenceKey: process.env.CITYPAY_SANDBOX_LICENCE_KEY,
+    clientLicenceKey: process.env.CITYPAY_SANDBOX_CLIENT_LICENCE_KEY,
     merchantId: Number(process.env.CITYPAY_SANDBOX_MERCHANT_ID),
     postbackUrl: process.env.CITYPAY_SANDBOX_POSTBACK_URL,
     returnUrl: process.env.CITYPAY_SANDBOX_RETURN_URL,

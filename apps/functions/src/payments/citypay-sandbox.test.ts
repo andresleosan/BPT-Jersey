@@ -60,6 +60,7 @@ function sandboxFetch(result: unknown) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -96,6 +97,65 @@ const openCheckout = {
 };
 
 describe("CityPay reconciliation", () => {
+  it("uses a separate sandbox client licence while verifying the merchant signature", async () => {
+    const fetch = sandboxFetch({ auths: [transaction] });
+    const provider = createCityPaySandboxProvider({
+      ...config,
+      clientLicenceKey: "demo-client-key",
+    });
+    await expect(provider.verifyWebhook(body(), {})).resolves.toMatchObject({
+      status: "succeeded",
+    });
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+      clientid: config.clientId,
+      licencekey: "demo-client-key",
+    });
+  });
+
+  it("reports rejected authentication without sending a Paylink request or logging secrets", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          code: "S008",
+          message: config.licenceKey,
+          context: "private",
+        },
+        { status: 401 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    await expect(
+      createCityPaySandboxProvider(config).createCheckout(openCheckout, ""),
+    ).rejects.toThrow("CityPay request failed");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls).toEqual([
+      [
+        "CityPay sandbox request failed",
+        {
+          operation: "/v6/authenticate",
+          stage: "http",
+          status: 401,
+          code: "S008",
+        },
+      ],
+    ]);
+  });
+
+  it("distinguishes a Paylink error in a successful HTTP response", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    sandboxFetch({ code: "P007", message: "private" });
+    await expect(
+      createCityPaySandboxProvider(config).createCheckout(openCheckout, ""),
+    ).rejects.toThrow("CityPay request failed");
+    expect(warn).toHaveBeenCalledWith("CityPay sandbox request failed", {
+      operation: "/paylink/create",
+      stage: "provider",
+      status: 200,
+      code: "P007",
+    });
+  });
+
   it.each([
     [{ is_cancelled: true, is_open_for_payment: false, amount_paid: 0 }, "cancelled"],
     [{ is_expired: true, is_open_for_payment: false, amount_paid: 0 }, "expired"],
