@@ -190,6 +190,11 @@
 .lp .topic-prices .head {
   grid-template-columns: minmax(0, 1fr);
 }
+/* Where it is tells two rows with the same plan apart */
+.lp .topic-prices .fee-what p:first-child {
+  font-weight: 700;
+  color: var(--ink);
+}
 .lp .fee h3 {
   padding: 1.25rem 1rem 1.25rem 2rem;
   font-size: var(--f-card);
@@ -243,11 +248,14 @@
     padding: 0;
     background: none;
   }
-  .lp .times th[scope="row"] {
-    text-align: right;
-  }
-  .lp .times tr > td:last-child {
+  .lp .times tr:not(.times-site) > :is(th, td:last-child) {
     grid-column: 1 / -1;
+  }
+  .lp .times tbody:first-of-type :is(.times-site, .times-site th) {
+    padding-top: 0;
+  }
+  .lp .topic ~ .closing h2 {
+    max-width: none;
   }
   .lp .crew ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));

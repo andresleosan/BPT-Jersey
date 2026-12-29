@@ -1359,6 +1359,7 @@
   font-size: var(--f-lead);
   line-height: 1.45;
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 .lp .ask-act {
   display: flex;
@@ -1470,6 +1471,7 @@
   max-width: 44ch;
   font-size: var(--f-note);
   color: var(--lav);
+  text-wrap: pretty;
 }
 
 .lp footer {
