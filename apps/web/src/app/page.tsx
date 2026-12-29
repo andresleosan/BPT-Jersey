@@ -23,7 +23,7 @@ export const metadata: Metadata = publicPage({
   title: "BPT Jersey | Brazilian Jiu-Jitsu (BJJ) in St Helier, Jersey",
   absoluteTitle: true,
   description:
-    "Brazilian jiu-jitsu, MMA and self-defence classes for adults and for kids from 3, in St Helier and the west of Jersey. Your first class is free.",
+    "Brazilian Power Team Jersey: jiu-jitsu, MMA and self-defence classes for adults and kids from 3, in St Helier and the west. Your first class is free.",
 });
 
 const order = (index: number) => ({ "--i": index }) as CSSProperties;
