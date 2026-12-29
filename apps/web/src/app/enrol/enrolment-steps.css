@@ -101,3 +101,25 @@
 .enrol-centre-notice {
   margin-top: 0.75rem;
 }
+
+.lp .enrol-talk {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+}
+
+/* In one column the call comes after the steps */
+@media (max-width: 64rem) {
+  .lp .enrol-talk {
+    display: contents;
+  }
+
+  .lp .enrol-talk > :not(h2) {
+    order: 1;
+    justify-self: start;
+  }
+
+  .lp .enrol-talk > .btn {
+    margin-top: -1.75rem;
+  }
+}

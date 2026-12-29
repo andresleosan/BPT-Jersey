@@ -1422,10 +1422,32 @@ button:focus-visible {
   padding-left: 0.75rem;
 }
 
+.login-submit {
+  background: var(--bpt-purple);
+  color: var(--gi-white);
+}
+
+.login-submit:hover {
+  background: var(--bpt-purple-dark);
+}
+
+/* On a phone the form comes first: the brand shrinks and its note goes. */
+@media (max-width: 47.99rem) {
+  .login-intro .login-logo {
+    height: auto;
+    width: 6rem;
+  }
+
+  .login-intro .login-intro-note {
+    display: none;
+  }
+}
+
 .login-submit,
 .login-google {
   border-radius: 0;
   cursor: pointer;
+  font-family: inherit;
   width: 100%;
 }
 

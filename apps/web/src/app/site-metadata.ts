@@ -55,6 +55,7 @@ export function publicPage({
     title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
+    robots: { index: true, follow: true, "max-image-preview": "large" },
     openGraph: {
       title,
       description,

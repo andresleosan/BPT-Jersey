@@ -127,9 +127,12 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
 
@@ -141,12 +144,15 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
     expect(screen.getByText(/Acknowledgment of Risks/i)).toBeVisible();
     expect(screen.getByText(/Participants Under 18/i)).toBeVisible();
 
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -163,7 +169,7 @@ describe("enrolment request page", () => {
   it("shows plans only after valid details and keeps the trial until a plan is chosen", async () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
-    await screen.findByLabelText("Full name");
+    await screen.findByLabelText("Full name (required)");
     await user.click(screen.getByLabelText("Yes, I have trained before"));
     await user.selectOptions(screen.getByLabelText("Training centre"), "West");
     expect(screen.queryByText("£65 per month")).not.toBeInTheDocument();
@@ -171,15 +177,18 @@ describe("enrolment request page", () => {
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("Enter your date of birth.");
     expect(screen.queryByText("£65 per month")).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
     // The belt sits under "I have trained before" and is checked before the plans step (1f4a2c4).
     await user.selectOptions(screen.getByLabelText("Belt"), "blue-belt");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
     expect(screen.getByRole("heading", { name: "Choose your plans" })).toHaveFocus();
-    expect(screen.queryByLabelText("Full name")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Full name (required)")).not.toBeInTheDocument();
     expect(screen.getByText("£65 per month")).toBeVisible();
     expect(screen.queryByText("£85 per month")).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Kids|Teens/ })).not.toBeInTheDocument();
@@ -200,9 +209,12 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -233,8 +245,8 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -249,9 +261,12 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("My child or children"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -264,17 +279,20 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1990-01-01");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1990-01-01");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("My child or children"));
     await user.click(screen.getByRole("button", { name: /add a child/i }));
     await user.type(
-      screen.getByLabelText("Full name", { selector: "#enrol-minor-0-name" }),
+      screen.getByLabelText("Full name (required)", { selector: "#enrol-minor-0-name" }),
       "Robin Minor",
     );
     await user.type(
-      screen.getByLabelText("Date of birth", { selector: "#enrol-minor-0-dob" }),
+      screen.getByLabelText("Date of birth (required)", { selector: "#enrol-minor-0-dob" }),
       "2016-05-10",
     );
     await user.click(screen.getByLabelText("Afternoon", { selector: "#enrol-minor-0-afternoon" }));
@@ -356,9 +374,12 @@ describe("enrolment request page", () => {
     );
     render(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toBeVisible());
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await waitFor(() => expect(screen.getByLabelText("Full name (required)")).toBeVisible());
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -394,7 +415,7 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    const name = await screen.findByLabelText("Full name");
+    const name = await screen.findByLabelText("Full name (required)");
     await waitFor(() => expect(name).toHaveValue("Alex Adult"));
 
     await user.clear(name);
@@ -402,7 +423,10 @@ describe("enrolment request page", () => {
     expect(name).toHaveValue("");
     // Un re-render provocado por otro campo es lo que resucitaba el valor: el efecto se volvia a
     // ejecutar porque la longitud habia cambiado. Se escribe en otro campo a proposito.
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     expect(name).toHaveValue("");
   });
 
@@ -416,7 +440,10 @@ describe("enrolment request page", () => {
     await user.clear(email);
 
     expect(email).toHaveValue("");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     expect(email).toHaveValue("");
   });
 
@@ -429,7 +456,7 @@ describe("enrolment request page", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    const name = await screen.findByLabelText("Full name");
+    const name = await screen.findByLabelText("Full name (required)");
     await waitFor(() => expect(name).toHaveValue("Alex Adult"));
 
     await user.click(name);
@@ -455,7 +482,9 @@ describe("enrolment request page", () => {
     authState.session = buyer;
     view.rerender(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Full name")).toHaveValue("Alex Adult"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Full name (required)")).toHaveValue("Alex Adult"),
+    );
     expect(screen.getByLabelText("Email")).toHaveValue("alex@example.test");
   });
 
@@ -474,16 +503,21 @@ describe("enrolment request page", () => {
     authState.session = { ...buyer };
     view.rerender(<EnrolPage />);
 
-    await waitFor(() => expect(screen.getByLabelText("Phone (required)")).toBeVisible());
+    await waitFor(() =>
+      expect(screen.getByLabelText("Phone (required, so the academy can reach you)")).toBeVisible(),
+    );
     expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 });
 
 describe("enrolment steps", () => {
   async function fillAdult(user: ReturnType<typeof userEvent.setup>) {
-    await screen.findByLabelText("Full name");
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await screen.findByLabelText("Full name (required)");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
   }
@@ -512,7 +546,9 @@ describe("enrolment steps", () => {
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
     await user.click(screen.getByRole("radio", { name: /Town Adult/ }));
     await user.click(screen.getByRole("button", { name: /back to details/i }));
-    expect(screen.getByLabelText("Phone (required)")).toHaveValue("07700900123");
+    expect(screen.getByLabelText("Phone (required, so the academy can reach you)")).toHaveValue(
+      "07700900123",
+    );
     expect(
       screen.getByRole("checkbox", { name: /read and understand this waiver/i }),
     ).toBeChecked();
@@ -534,9 +570,12 @@ describe("enrolment steps", () => {
   it("offers each child the trial and the plans for their own centre and age", async () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
-    await screen.findByLabelText("Full name");
-    await user.type(screen.getByLabelText("Date of birth"), "1990-01-01");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await screen.findByLabelText("Full name (required)");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1990-01-01");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("My child or children"));
     const children = [
       { name: "Town Child", dob: "2018-05-10", centre: "Town", plan: "Town Kids & Teens 1x" },
@@ -547,8 +586,8 @@ describe("enrolment steps", () => {
         screen.getByRole("button", { name: index === 0 ? "Add a child" : "Add another child" }),
       );
       const fields = within(screen.getByRole("group", { name: `Child ${index + 1}` }));
-      await user.type(fields.getByLabelText("Full name"), child.name);
-      await user.type(fields.getByLabelText("Date of birth"), child.dob);
+      await user.type(fields.getByLabelText("Full name (required)"), child.name);
+      await user.type(fields.getByLabelText("Date of birth (required)"), child.dob);
       // West is only open to a child who has trained before. With no gender chosen the answer
       // names the child by first name (c28f4c8), and the belt sits right under it (1f4a2c4).
       if (child.centre === "West") {
@@ -624,8 +663,8 @@ describe("enrolment steps", () => {
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("Complete the emergency contact");
     await user.clear(screen.getByLabelText("Name", { exact: true }));
-    await user.clear(screen.getByLabelText("Date of birth"));
-    await user.type(screen.getByLabelText("Date of birth"), "2020-01-01");
+    await user.clear(screen.getByLabelText("Date of birth (required)"));
+    await user.type(screen.getByLabelText("Date of birth (required)"), "2020-01-01");
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("applicants must be 18 or over");
     expect(screen.queryByRole("heading", { name: "Choose your plans" })).not.toBeInTheDocument();
@@ -638,9 +677,12 @@ describe("beginner trial", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await screen.findByLabelText("Full name");
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await screen.findByLabelText("Full name (required)");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByRole("checkbox", { name: /read and understand this waiver/i }));
     await user.click(screen.getByRole("button", { name: /continue to plans/i }));
@@ -679,9 +721,12 @@ describe("beginner trial", () => {
     const user = userEvent.setup();
     render(<EnrolPage />);
 
-    await screen.findByLabelText("Full name");
-    await user.type(screen.getByLabelText("Date of birth"), "1994-04-02");
-    await user.type(screen.getByLabelText("Phone (required)"), "07700900123");
+    await screen.findByLabelText("Full name (required)");
+    await user.type(screen.getByLabelText("Date of birth (required)"), "1994-04-02");
+    await user.type(
+      screen.getByLabelText("Phone (required, so the academy can reach you)"),
+      "07700900123",
+    );
     await user.click(screen.getByLabelText("Evening"));
     await user.click(screen.getByLabelText("Yes, I have trained before"));
     // The belt is declared right under that answer, before the plans step (1f4a2c4).

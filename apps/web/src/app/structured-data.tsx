@@ -22,7 +22,7 @@ function postalAddress(location: (typeof academyContent.locations)[number]) {
   return {
     "@type": "PostalAddress",
     streetAddress: location.address,
-    ...(location.key === "town" ? { addressLocality: "St Helier" } : {}),
+    addressLocality: location.key === "town" ? "St Helier" : "St Peter",
     addressRegion: "Jersey",
     postalCode: location.postcode,
     addressCountry: "JE",
@@ -111,47 +111,81 @@ export const faqData = (questions: readonly Readonly<{ question: string; answer:
   })),
 });
 
-/** One event for each date still to come, which is what search engines list. */
+/** Where a page sits, and which academy it is about. */
+export const topicData = (path: string, name: string) => ({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${SITE_URL}${path}`,
+      url: `${SITE_URL}${path}`,
+      name,
+      inLanguage: "en-GB",
+      about: {
+        "@type": "SportsOrganization",
+        "@id": organisationId,
+        name: "Brazilian Power Team Jersey",
+        url: `${SITE_URL}/`,
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "BPT Jersey", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name, item: `${SITE_URL}${path}` },
+      ],
+    },
+  ],
+});
+
+/** One event for the whole course, from its next date to its last: one payment covers them all. */
 export function courseEvents(course: PublicCourse, slots: readonly PublicCourseSlot[]) {
   const url = `${SITE_URL}/courses/view?course=${course.courseId}`;
   const location = academyContent.locations.find((site) => course.locationName.includes(site.name));
   const now = new Date().toISOString();
-  if (!location) return null;
+  const upcoming = slots
+    .filter((slot) => slot.startAt > now)
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const standing = upcoming.filter((slot) => slot.status !== "cancelled");
+  // A course called off keeps its dates and says so; dropping it would leave the old event listed.
+  const dates = standing.length ? standing : upcoming;
+  if (!location || !dates.length) return null;
   return {
     "@context": "https://schema.org",
-    "@graph": slots
-      .filter((slot) => slot.status !== "cancelled" && slot.startAt > now)
-      .map((slot) => ({
-        "@type": "SportsEvent",
-        name: course.title,
-        description: course.description,
-        startDate: slot.startAt,
-        endDate: slot.endAt,
-        eventStatus: "https://schema.org/EventScheduled",
-        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        image: `${SITE_URL}/og/bpt-jersey.jpg`,
-        location: {
-          "@type": "Place",
-          name: `Brazilian Power Team Jersey, ${location.name}`,
-          address: postalAddress(location),
-        },
-        organizer: { "@type": "SportsOrganization", name: "BPT Jersey", url: `${SITE_URL}/` },
-        performer: { "@type": "Person", name: course.instructorName },
-        // Price 0 without openToAll means "included with membership", which is not a free ticket.
-        ...(course.priceMinor > 0 || course.openToAll
-          ? {
-              offers: {
-                "@type": "Offer",
-                url,
-                price: course.priceMinor / 100,
-                priceCurrency: "GBP",
-                availability:
-                  course.availability === "available"
-                    ? "https://schema.org/InStock"
-                    : "https://schema.org/SoldOut",
-              },
-            }
-          : {}),
-      })),
+    "@type": "SportsEvent",
+    name: course.title,
+    description: course.description,
+    startDate: dates[0]!.startAt,
+    endDate: dates.at(-1)!.endAt,
+    eventStatus: `https://schema.org/${standing.length ? "EventScheduled" : "EventCancelled"}`,
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    image: `${SITE_URL}/og/bpt-jersey.jpg`,
+    location: {
+      "@type": "Place",
+      name: `Brazilian Power Team Jersey, ${location.name}`,
+      address: postalAddress(location),
+    },
+    organizer: {
+      "@type": "SportsOrganization",
+      "@id": organisationId,
+      name: "BPT Jersey",
+      url: `${SITE_URL}/`,
+    },
+    performer: { "@type": "Person", name: course.instructorName },
+    // Price 0 without openToAll means "included with membership", which is not a free ticket.
+    ...(course.priceMinor > 0 || course.openToAll
+      ? {
+          offers: {
+            "@type": "Offer",
+            url,
+            price: course.priceMinor / 100,
+            priceCurrency: "GBP",
+            availability:
+              course.availability === "available"
+                ? "https://schema.org/InStock"
+                : "https://schema.org/SoldOut",
+          },
+        }
+      : {}),
   };
 }

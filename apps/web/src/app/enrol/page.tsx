@@ -9,6 +9,7 @@ import type {
   EnrolmentRequestClientView,
   EnrolmentRequestDetails,
 } from "@bpt-jersey/domain/members/enrolment-requests";
+import { academyContent } from "../../content/academy";
 import { ClientAuthProvider, useClientSession } from "../../lib/client-auth";
 import {
   enrolmentWaiverTermsAcknowledgement,
@@ -41,6 +42,10 @@ import { beltsForAge, LevelDeclaration } from "./level-declaration";
 import { EnrolmentBankDetails, useEnrolmentBankDetails } from "./payment-instructions";
 import { EnrolmentPlanChoices } from "./plan-choices";
 import { EnrolmentWaiverText } from "./waiver-text";
+import "../landing/landing.css";
+import "../landing/topic.css";
+import { LandingEffects } from "../landing/landing-effects";
+import { SiteFooter, SiteHeader } from "../landing/site-chrome";
 import "./enrolment-steps.css";
 
 const preferenceOptions = [
@@ -265,6 +270,84 @@ function validate(
 }
 
 /**
+ * What somebody sees before signing in. It is also the page a crawler reads, so it says what the
+ * free class is, where it happens and how to ask for it.
+ */
+function EnrolIntro({ checking }: Readonly<{ checking: boolean }>) {
+  const { contact, locations } = academyContent;
+  const steps = [
+    ["Create your account", "Or sign in if you have one, so the academy knows who is asking."],
+    ["Fill in one form", "For you, your children or both, with the times that suit you."],
+    ["Wait for the reply", "The academy reviews your request and confirms your place."],
+  ] as const;
+  return (
+    <div className="lp">
+      <a className="skip" href="#main-content">
+        Skip to main content
+      </a>
+      <SiteHeader />
+      <main id="main-content" aria-labelledby="enrol-title">
+        <div className="topic">
+          <div className="topic-copy">
+            <h1 id="enrol-title">Book a free jiu-jitsu class</h1>
+            <p className="lead">
+              Ask for a free class at BPT Jersey for yourself or your children. No payment is
+              required for a trial.
+            </p>
+            <a
+              className="btn btn-lime btn-big"
+              href="/login?returnTo=%2Fenrol"
+              id="hero-cta"
+              // Somebody already signed in is not asked to do it again while the session loads.
+              style={checking ? { visibility: "hidden" } : undefined}
+            >
+              Create an account or sign in
+            </a>
+          </div>
+          <dl className="facts">
+            <div>
+              <dt>Never trained</dt>
+              <dd>2 free classes</dd>
+            </div>
+            <div>
+              <dt>Trained before</dt>
+              <dd>One free class, at Town or West</dd>
+            </div>
+            <div>
+              <dt>New starters begin at</dt>
+              <dd>Town: {locations[0]!.address}, St Helier</dd>
+            </div>
+            <div>
+              <dt>Ages</dt>
+              <dd>From 3 years old. Adult classes from 16</dd>
+            </div>
+          </dl>
+        </div>
+        <section aria-labelledby="enrol-how-title" className="about" id="how">
+          <div className="enrol-talk">
+            <h2 id="enrol-how-title">How it works</h2>
+            <p>Prefer to talk first?</p>
+            <a className="btn btn-ink" href={`tel:${contact.phoneE164}`}>
+              Call {contact.phone}
+            </a>
+          </div>
+          <ol className="about-list">
+            {steps.map(([title, text]) => (
+              <li key={title}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
+      <SiteFooter />
+      <LandingEffects />
+    </div>
+  );
+}
+
+/**
  * The club's waiver, shown in full rather than linked. An acceptance is only worth storing if the
  * person could read what they accepted without leaving the form, and the stored acceptance names
  * this exact version.
@@ -480,7 +563,7 @@ function MinorFields({
         {minor.fullName.trim() ? ` · ${minor.fullName.trim()}` : ""}
       </legend>
       <label className="enrol-field" htmlFor={`${prefix}-name`}>
-        Full name
+        Full name (required)
         <input
           id={`${prefix}-name`}
           maxLength={160}
@@ -489,7 +572,7 @@ function MinorFields({
         />
       </label>
       <label className="enrol-field" htmlFor={`${prefix}-dob`}>
-        Date of birth
+        Date of birth (required)
         <input
           id={`${prefix}-dob`}
           onChange={(event) =>
@@ -643,6 +726,7 @@ function EnrolContent() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
+  const messageRef = useRef<HTMLParagraphElement>(null);
   const signedIn = status === "signed-in";
   const bankDetails = useEnrolmentBankDetails(
     signedIn && session ? `${session.uid}:${session.role ?? ""}` : undefined,
@@ -793,12 +877,21 @@ function EnrolContent() {
     [requests, existing],
   );
 
+  /** The error sits above the form, so on a phone the reader has to be taken to it. */
+  function fail(text: string): void {
+    setMessage(text);
+    requestAnimationFrame(() => {
+      messageRef.current?.scrollIntoView?.({ block: "center" });
+      messageRef.current?.focus({ preventScroll: true });
+    });
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (submitting.current) return;
     const problem = validate(form, requestId, effectiveDate);
     if (problem) {
-      setMessage(problem);
+      fail(problem);
       return;
     }
     setMessage(undefined);
@@ -807,7 +900,7 @@ function EnrolContent() {
       ((form.applicantIsStudent && !form.selectedPlan) ||
         (form.guardian && form.minors.some((minor) => !minor.selectedPlan)))
     ) {
-      setMessage("Choose an available plan for every student.");
+      fail("Choose an available plan for every student.");
       return;
     }
     // Somebody who has trained before names the belt they train at. Without a catalogue the belt
@@ -820,11 +913,11 @@ function EnrolContent() {
       return declaration.experience === "experienced" && declaration.declaredLevelKey === null;
     });
     if (beltMissing.some((student) => !beltsUnavailable(student.dateOfBirth))) {
-      setMessage("Choose a belt for every student who has trained before.");
+      fail("Choose a belt for every student who has trained before.");
       return;
     }
     if (beltMissing.some((student) => student.trainingCenter === "West")) {
-      setMessage(
+      fail(
         "Belt selection is unavailable right now, and West needs your belt. Try again later, or choose Town in your details.",
       );
       return;
@@ -844,7 +937,7 @@ function EnrolContent() {
       paymentTotal > 0 &&
       ((!proof && !proofId) || !paidOn || paidOn > effectiveDate || !reference.trim())
     ) {
-      setMessage("Add the transfer date, reference and a PNG or JPEG screenshot before sending.");
+      fail("Add the transfer date, reference and a PNG or JPEG screenshot before sending.");
       return;
     }
     submitting.current = true;
@@ -883,7 +976,7 @@ function EnrolContent() {
       const saved = await submitEnrolmentRequest(parsed.value);
       setRequests([saved, ...(requests ?? [])]);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to send your request.");
+      fail(error instanceof Error ? error.message : "Unable to send your request.");
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -911,32 +1004,7 @@ function EnrolContent() {
     }
   }
 
-  if (status === "loading") {
-    // This is also the page a crawler reads, so it says what it is while the session is checked.
-    return (
-      <main className="enrol-page" id="main-content" aria-labelledby="enrol-title">
-        <p className="account-eyebrow">BPT Jersey / Join</p>
-        <h1 id="enrol-title">Join the academy</h1>
-        <div className="client-auth-loading" aria-busy="true" />
-      </main>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <main className="enrol-page" id="main-content" aria-labelledby="enrol-title">
-        <p className="account-eyebrow">BPT Jersey / Join</p>
-        <h1 id="enrol-title">Join the academy</h1>
-        <p className="client-destination-intro">
-          Sign in first so the academy knows who is asking, then fill in one form. Nothing is
-          confirmed until reception reviews it.
-        </p>
-        <a className="button button-primary" href="/login?returnTo=%2Fenrol">
-          Sign in to apply
-        </a>
-      </main>
-    );
-  }
+  if (!signedIn) return <EnrolIntro checking={status === "loading"} />;
 
   if (alreadyStudent && requests === undefined) {
     return (
@@ -1004,7 +1072,7 @@ function EnrolContent() {
       </p>
 
       {message ? (
-        <p className="enrol-message" role="alert">
+        <p className="enrol-message" ref={messageRef} role="alert" tabIndex={-1}>
           {message}
         </p>
       ) : null}
@@ -1053,7 +1121,7 @@ function EnrolContent() {
                   </p>
                 ) : null}
                 <label className="enrol-field" htmlFor="enrol-name">
-                  Full name
+                  Full name (required)
                   <input
                     autoComplete="name"
                     id="enrol-name"
@@ -1064,7 +1132,7 @@ function EnrolContent() {
                   />
                 </label>
                 <label className="enrol-field" htmlFor="enrol-dob">
-                  Date of birth
+                  Date of birth (required)
                   <input
                     autoComplete="bday"
                     id="enrol-dob"
@@ -1081,7 +1149,7 @@ function EnrolContent() {
                   />
                 </label>
                 <label className="enrol-field" htmlFor="enrol-phone">
-                  Phone (required)
+                  Phone (required, so the academy can reach you)
                   <input
                     autoComplete="tel"
                     id="enrol-phone"

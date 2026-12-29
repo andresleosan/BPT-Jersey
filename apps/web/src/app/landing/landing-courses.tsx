@@ -94,6 +94,9 @@ export function LandingCourses() {
     return (
       <div className="state">
         <p>New courses are on the way. Ask the academy about the next one.</p>
+        <a className="btn btn-quiet" href="/#questions">
+          Ask about the next course
+        </a>
       </div>
     );
   }

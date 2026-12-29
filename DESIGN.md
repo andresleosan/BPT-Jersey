@@ -244,6 +244,9 @@ this file still applies to every other screen.
   `landing/topic-page.tsx`): the same header, tokens and closing belt. Purple opening with the facts
   on one ticket, a real table of times on paper, short passages on white, price tickets. No photo
   until there is a real one of that class.
+- **Around the landing:** `/enrol` before signing in opens like those pages (purple, facts on the
+  ticket, three steps); `/courses` keeps its list under the landing's header, paper and footer; an
+  unknown address gets one purple page with the ways out (`not-found.tsx`).
 - **Data stays live:** courses and coaches come from the public endpoints; timetable, sites, shop
   and prices from `academy.ts` and the plan catalogue. The island is the public-domain Natural Earth
   coastline.

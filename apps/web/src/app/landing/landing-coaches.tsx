@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { publicCoachesResponseSchema, type CoachBelt } from "@bpt-jersey/domain/staff/team-access";
+import type { CoachBelt } from "@bpt-jersey/domain/staff/team-access";
 
 import { academyContent } from "../../content/academy";
 import { paintFor, useBelt } from "./belt";
@@ -73,7 +73,11 @@ function useCoaches(): readonly Coach[] | null {
       .then((response) =>
         response.ok ? response.json() : Promise.reject(new Error("unavailable")),
       )
-      .then((body) => {
+      .then(async (body) => {
+        // Loaded with the answer, so the page does not carry the validator while it opens.
+        const { publicCoachesResponseSchema } =
+          await import("@bpt-jersey/domain/staff/team-access");
+        if (controller.signal.aborted) return;
         const rows = publicCoachesResponseSchema.parse(body).coaches;
         setCoaches(rows.length ? rows : fallback);
       })

@@ -1419,6 +1419,9 @@
   color: var(--ink-soft);
   text-wrap: pretty;
 }
+.lp .ask details > .btn {
+  margin-bottom: 1.75rem;
+}
 .lp .ask details::details-content {
   height: 0;
   overflow: clip;
@@ -1499,6 +1502,12 @@
   flex-wrap: wrap;
   gap: 0.25rem 2rem;
   width: 100%;
+}
+.lp .foot-sites {
+  width: 100%;
+}
+.lp .foot-sites span {
+  display: block;
 }
 .lp .foot-staff {
   margin-left: auto;

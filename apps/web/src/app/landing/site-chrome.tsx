@@ -72,6 +72,11 @@ function checkedOn(isoDate: string): string {
   }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+// The comments keep Cloudflare’s email obfuscation off this address (see questions.tsx).
+const footEmail = {
+  __html: `<!--email_off--><a href="mailto:${academyContent.contact.email}">${academyContent.contact.email}</a><!--/email_off-->`,
+};
+
 export function SiteFooter() {
   const { contact } = academyContent;
   return (
@@ -85,12 +90,21 @@ export function SiteFooter() {
         <a href="/courses">Courses</a>
         <a href="/shop">Club shop</a>
         <a href={`tel:${contact.phoneE164}`}>{contact.phone}</a>
+        <span dangerouslySetInnerHTML={footEmail} />
         <a href={contact.instagram} rel="noopener">
           Instagram
         </a>
       </nav>
+      <p className="foot-sites">
+        {academyContent.locations.map((site) => (
+          <span key={site.key}>
+            {`${site.name}: ${site.address}, ${site.locality} ${site.postcode.replace(" ", "\u00a0")}`}
+          </span>
+        ))}
+      </p>
       <p>
-        Brazilian Power Team Jersey. Timetable checked {checkedOn(academyContent.lastVerified)}.
+        Brazilian Power Team Jersey, Channel Islands. Timetable checked{" "}
+        {checkedOn(academyContent.lastVerified)}.
       </p>
       <p>
         Copyright © 2026 <strong>Jersey Jiu-Jitsu Limited</strong>, company number 163798. All

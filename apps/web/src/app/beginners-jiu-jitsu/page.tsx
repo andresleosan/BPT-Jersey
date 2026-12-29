@@ -23,6 +23,11 @@ const questions: readonly Question[] = [
       "Yes. Two free classes if you have never trained, one if you have trained before. No payment is required for a trial.",
   },
   {
+    question: "What time are the adult classes?",
+    answer:
+      "At Town, on Monday and Wednesday at 06:00, 07:00 and 17:30, and on Tuesday and Thursday at 12:00, 17:30 and 18:30. At West, on Tuesday and Thursday at 18:30.",
+  },
+  {
     question: "Can I have my free class at West?",
     answer:
       "Adults who have never trained start at Town. If you have trained before, you can use your free class at West.",
@@ -31,6 +36,7 @@ const questions: readonly Question[] = [
     question: "Should I take the free classes or a beginners’ course?",
     answer:
       "Start with the free classes if you want to see how it feels. A beginners’ course has set dates and its own price, and you do not need a membership to join one.",
+    link: { href: "/courses", label: "Courses and dates" },
   },
   {
     question: "How much is it after the free classes?",
@@ -39,12 +45,14 @@ const questions: readonly Question[] = [
   {
     question: "From what age can I join the adult classes?",
     answer: "From 16. Children and teens have their own groups and memberships.",
+    link: { href: "/kids-jiu-jitsu", label: "Kids’ jiu-jitsu classes" },
   },
 ];
 
 export default function BeginnersPage() {
   return (
     <TopicPage
+      path="/beginners-jiu-jitsu"
       closing={{
         title: "Everyone starts with a white belt",
         text: "Come to one class, see how it feels, and decide after that.",
@@ -95,7 +103,7 @@ export default function BeginnersPage() {
         passages={[
           {
             title: "What it is",
-            text: "Brazilian jiu-jitsu is a grappling martial art. You learn to control and submit a partner with holds and leverage, mostly on the ground, and there are no punches or kicks.",
+            text: "Brazilian jiu-jitsu, or BJJ, is a grappling martial art. You learn to control and submit a partner with holds and leverage, mostly on the ground, and there are no punches or kicks.",
           },
           {
             title: "Gi or No-Gi",

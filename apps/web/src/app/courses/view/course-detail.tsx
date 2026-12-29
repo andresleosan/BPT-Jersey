@@ -52,7 +52,7 @@ export function CourseDetail() {
     ])
       .then(([courseValue, slotValue]) => {
         setCourse(courseValue);
-        document.title = `${courseValue.title} | BPT Jersey`;
+        document.title = `${courseValue.title} in Jersey | BPT Jersey`;
         setSlots(slotValue);
       })
       .catch((failure: unknown) => {
@@ -105,6 +105,10 @@ export function CourseDetail() {
   return (
     <>
       <link href={`${SITE_URL}/courses/view?course=${course.courseId}`} rel="canonical" />
+      <meta
+        content={`${course.title}, at ${course.locationName} with ${course.instructorName}.${course.nextSessionAt ? ` Next session: ${courseDate(course.nextSessionAt)}.` : ""}`}
+        name="description"
+      />
       {events ? <JsonLd data={events} /> : null}
       <header className="course-detail-hero">
         <p className="course-eyebrow">

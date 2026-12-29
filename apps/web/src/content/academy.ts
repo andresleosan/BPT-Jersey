@@ -47,7 +47,7 @@ export const academyContent = {
     title: "Brazilian Jiu-Jitsu & Self-Defence",
     titleLines: ["Brazilian", "Jiu-Jitsu &", "Self-Defence"] as const,
     intro:
-      "Gi and No-Gi classes in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
+      "Gi and No-Gi classes for adults and for kids from 3, in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
   },
   /** Confirmed by Luis on 2026-12-29; keep it equal to the Google profile and the social pages. */
   contact: {
@@ -69,7 +69,7 @@ export const academyContent = {
       key: "west",
       name: "West",
       address: "L'Avenue de la Reine Elizabeth II",
-      locality: "Jersey",
+      locality: "St Peter, Jersey",
       postcode: "JE3 7BP",
     },
   ] satisfies readonly Location[],
@@ -223,6 +223,7 @@ export const academyContent = {
     { id: "coach-amone", name: "Amoné Mouton", credential: "Black belt" },
     { id: "coach-connor", name: "Connor Hoopes", credential: "Black belt" },
     { id: "coach-catalina", name: "Catalina Bruma", credential: "Brown belt" },
+    { id: "coach-shayan", name: "Shayan Menezes", credential: "Purple belt" },
   ] satisfies readonly Instructor[],
   merchandise: [
     {
@@ -265,6 +266,6 @@ export const academyContent = {
     booking: "Times can change between terms. Check the week in your account before you come.",
     contact: "Book a free class and a coach will help you pick the right class to start with.",
     merchandise:
-      "Sign in to your client account to see current prices, sizes and place an order. Orders are paid at the academy on collection.",
+      "See sizes and prices in the club shop. Pay by bank transfer, or when you collect at Town or West.",
   },
 } as const;

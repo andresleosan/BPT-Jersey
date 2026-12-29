@@ -7,6 +7,7 @@ import { LandingEffects } from "./landing-effects";
 import type { Row } from "./plans";
 import { Questions, type Question } from "./questions";
 import { minutes, weekdays, type LandingClass } from "./schedule";
+import { JsonLd, topicData } from "../structured-data";
 import { Dock, SiteFooter, SiteHeader } from "./site-chrome";
 
 type Fact = Readonly<{ name: string; value: string }>;
@@ -30,6 +31,7 @@ function Whole({ text }: Readonly<{ text: string }>) {
  * at the end.
  */
 export function TopicPage({
+  path,
   title,
   lead,
   facts,
@@ -38,6 +40,7 @@ export function TopicPage({
   questions,
   closing,
 }: Readonly<{
+  path: string;
   title: string;
   lead: string;
   facts: readonly Fact[];
@@ -94,6 +97,7 @@ export function TopicPage({
       <SiteFooter />
       <Dock />
       <LandingEffects />
+      <JsonLd data={topicData(path, title)} />
     </div>
   );
 }
@@ -133,7 +137,7 @@ export function ClassTimes({
           <tbody key={site}>
             <tr className="times-site">
               <th colSpan={3} scope="rowgroup">
-                {site}
+                {site === "Town" ? "Town, St Helier" : "West, St Peter"}
               </th>
             </tr>
             {classes

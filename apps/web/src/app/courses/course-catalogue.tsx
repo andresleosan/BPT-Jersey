@@ -19,7 +19,9 @@ function courseAvailability(course: PublicCourse): string {
  * The public catalogue. Inside /account, `onChoose` keeps the member there: a course opens the
  * enrolment panel in place instead of the public programme page.
  */
-export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: string) => void }> = {}) {
+export function CourseCatalogue({
+  onChoose,
+}: Readonly<{ onChoose?: (courseId: string) => void }> = {}) {
   const [page, setPage] = useState<CoursePage<PublicCourse> | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,8 +58,8 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
   return (
     <section className="course-catalogue" aria-labelledby="course-catalogue-title">
       <header className="course-section-heading">
-        <h2 id="course-catalogue-title">Courses &amp; seminars</h2>
-        <p>Short courses and seminars with fixed dates.</p>
+        <h2 id="course-catalogue-title">Upcoming dates</h2>
+        {onChoose ? <p>Short courses and seminars with fixed dates.</p> : null}
       </header>
 
       {error ? (
@@ -82,7 +84,7 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
           <h3>New courses are on the way</h3>
           <p>Ask the academy about the next programme.</p>
           {onChoose ? null : (
-            <a className="course-button" href="/#contact">
+            <a className="course-button" href="/#questions">
               Contact the academy
             </a>
           )}
@@ -113,7 +115,11 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
                 {course.techniques.length > 0 && (
                   <details className="course-techniques-preview">
                     <summary>What you will learn</summary>
-                    <ul>{course.techniques.map((technique, index) => <li key={index}>{technique}</li>)}</ul>
+                    <ul>
+                      {course.techniques.map((technique, index) => (
+                        <li key={index}>{technique}</li>
+                      ))}
+                    </ul>
                   </details>
                 )}
                 <p className="course-byline">
@@ -132,7 +138,13 @@ export function CourseCatalogue({ onChoose }: Readonly<{ onChoose?: (courseId: s
               <div className="course-row-action">
                 <p className="course-availability">{courseAvailability(course)}</p>
                 <p className="course-price">{coursePrice(course)}</p>
-                <p className="course-meta">{course.openToAll ? "No membership needed" : course.priceMinor === 0 ? "No extra cost" : "One payment"}</p>
+                <p className="course-meta">
+                  {course.openToAll
+                    ? "No membership needed"
+                    : course.priceMinor === 0
+                      ? "No extra cost"
+                      : "One payment"}
+                </p>
                 {onChoose ? (
                   course.availability === "closed" ? null : (
                     <button

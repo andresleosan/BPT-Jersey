@@ -53,7 +53,7 @@ function useLocationSearch(): string {
 
 export function LoginForm({ audience }: LoginFormProps) {
   const isStaff = audience === "staff";
-  const [mode, setMode] = useState<LoginMode>("sign-in");
+  const [chosenMode, setMode] = useState<LoginMode>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -75,6 +75,9 @@ export function LoginForm({ audience }: LoginFormProps) {
       : "";
   const shownNotice = notice || claimedNotice;
 
+  // Somebody sent here by "Book a free class" is usually new, so the form opens on the new account.
+  const booking = !isStaff && sanitizeReturnPath(queryReturnTo) === "/enrol";
+  const mode = chosenMode ?? (booking ? "create-client" : "sign-in");
   const isCreating = !isStaff && mode === "create-client";
   const contextTitle = isStaff
     ? "Staff sign-in"
@@ -258,9 +261,11 @@ export function LoginForm({ audience }: LoginFormProps) {
         <p>
           {isStaff
             ? "Enter your staff ID or email and password. If you have linked Google, you can also sign in below."
-            : isCreating
-              ? "Use an email address from any provider and choose a password. You can complete your membership details after creating your account."
-              : "Sign in to manage your membership, classes and family."}
+            : isCreating && booking
+              ? "Create your account, then book your free class. If you already have one, choose Sign in."
+              : isCreating
+                ? "Use an email address from any provider and choose a password. You can complete your membership details after creating your account."
+                : "Sign in to manage your membership, classes and family."}
         </p>
       </div>
 
@@ -319,7 +324,9 @@ export function LoginForm({ audience }: LoginFormProps) {
             aria-describedby={
               fieldErrors.password
                 ? "login-password-error"
-                : isCreating ? "login-password-help" : undefined
+                : isCreating
+                  ? "login-password-help"
+                  : undefined
             }
             aria-invalid={fieldErrors.password ? "true" : "false"}
             autoComplete={isCreating ? "new-password" : "current-password"}

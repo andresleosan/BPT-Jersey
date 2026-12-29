@@ -2,3 +2,5 @@
 /classes /#timetable 301
 /contact-us /#questions 301
 /club-merchandise /shop 301
+# The short address the academy shares to ask for a Google review.
+/review https://search.google.com/local/writereview?placeid=ChIJL-Fhi4lSDEgRLigTKJZFvos 302

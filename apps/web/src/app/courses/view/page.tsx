@@ -4,7 +4,7 @@ import { CourseDetail } from "./course-detail";
 import "../courses.css";
 
 export const metadata: Metadata = {
-  title: "Course details",
+  title: "Jiu-Jitsu Course in Jersey",
 };
 
 export default function CourseViewPage() {

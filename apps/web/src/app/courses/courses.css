@@ -565,7 +565,6 @@
   max-width: 34rem;
 }
 
-
 .course-workspace {
   min-width: 0;
 }
@@ -704,7 +703,6 @@
   .course-button:hover {
     transform: none;
   }
-
 }
 
 @media (max-width: 58rem) {
@@ -771,16 +769,9 @@
   }
 
   .course-row .course-meta,
-  .course-byline,
   .course-schedule {
     display: grid;
   }
-
-  /* Stacked, the "/" between coach and site would sit alone on its own line. */
-  .course-byline span[aria-hidden="true"] {
-    display: none;
-  }
-
 
   .course-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -1170,8 +1161,12 @@
   margin: 1rem 0 1.5rem;
 }
 @media (max-width: 47.99rem) {
-  .course-weekly-slot-fields { grid-template-columns: minmax(0, 1fr); }
-  .course-weekly-slot-fields .course-link { justify-self: start; }
+  .course-weekly-slot-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course-weekly-slot-fields .course-link {
+    justify-self: start;
+  }
 }
 
 .course-page.course-landing {
@@ -1250,4 +1245,39 @@
 
 .course-account-panel {
   scroll-margin-top: 1rem;
+}
+
+/* The public catalogue: under the landing's fixed header, on its paper and its margins. */
+.course-page.course-public {
+  width: 100%;
+  padding: 4.75rem max(clamp(1.25rem, 4.6vw, 4.5rem), calc((100% - 100rem) / 2)) 0;
+  background: #f1f0f7;
+}
+
+.course-public h1,
+.course-public h2 {
+  font-weight: 600;
+}
+
+.course-public h1 {
+  max-width: 18ch;
+  letter-spacing: 0.01em;
+}
+
+.course-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.course-start {
+  display: grid;
+  gap: 1.25rem;
+  padding: clamp(2.5rem, 5vw, 4rem) 0;
+}
+
+.course-start p {
+  max-width: 44rem;
+  margin: 0;
+  font-size: 1.1rem;
 }

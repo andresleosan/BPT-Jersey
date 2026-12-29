@@ -13,7 +13,7 @@ describe("public academy content", () => {
     ]);
     expect(academyContent.identity.titleLines.join(" ")).toBe(academyContent.identity.title);
     expect(academyContent.identity.intro).toBe(
-      "Gi and No-Gi classes in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
+      "Gi and No-Gi classes for adults and for kids from 3, in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
     );
     expect(academyContent.locations).toEqual([
       {
@@ -27,7 +27,7 @@ describe("public academy content", () => {
         key: "west",
         name: "West",
         address: "L'Avenue de la Reine Elizabeth II",
-        locality: "Jersey",
+        locality: "St Peter, Jersey",
         postcode: "JE3 7BP",
       },
     ]);
@@ -60,6 +60,7 @@ describe("public academy content", () => {
       { id: "coach-amone", name: "Amoné Mouton", credential: "Black belt" },
       { id: "coach-connor", name: "Connor Hoopes", credential: "Black belt" },
       { id: "coach-catalina", name: "Catalina Bruma", credential: "Brown belt" },
+      { id: "coach-shayan", name: "Shayan Menezes", credential: "Purple belt" },
     ]);
     expect(academyContent.notes.booking).toBe(
       "Times can change between terms. Check the week in your account before you come.",

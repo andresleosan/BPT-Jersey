@@ -23,7 +23,7 @@ export const metadata: Metadata = publicPage({
   title: "BPT Jersey | Brazilian Jiu-Jitsu (BJJ) in St Helier, Jersey",
   absoluteTitle: true,
   description:
-    "Brazilian Power Team Jersey: jiu-jitsu, MMA and self-defence classes for adults and kids from 3, in St Helier and the west. Your first class is free.",
+    "Brazilian Power Team Jersey: jiu-jitsu, MMA and self-defence for adults and kids from 3, in Jersey, Channel Islands. Your first class is free.",
 });
 
 const order = (index: number) => ({ "--i": index }) as CSSProperties;
@@ -34,7 +34,7 @@ const programmes = [
       "No experience needed. Come to a free class first, and a coach will help you pick the right one to start with.",
     facts: [],
     href: "/beginners-jiu-jitsu",
-    action: "How to start",
+    action: "Jiu-jitsu for beginners",
   },
   {
     title: "Kids and teens",
@@ -193,7 +193,10 @@ export default function HomePage() {
             </h2>
             <div className="free" data-r="deal">
               <h3>Your first class is free</h3>
-              <p>No payment is required for a trial.</p>
+              <p>
+                Two free classes if you have never trained, one if you have trained before. No
+                payment is required for a trial.
+              </p>
               <a className="btn btn-ink" href="/enrol">
                 Book a free class
               </a>

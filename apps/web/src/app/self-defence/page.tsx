@@ -12,7 +12,7 @@ export const metadata: Metadata = publicPage({
   path: "/self-defence",
   title: "Self-Defence Classes and Courses in Jersey",
   description:
-    "Learn self-defence in St Helier with Brazilian jiu-jitsu: short courses with fixed dates, weekly adult classes and MMA. Your first class is free.",
+    "Self-defence classes in St Helier, Jersey: women’s only and short courses, weekly jiu-jitsu and MMA. Your first class is free.",
 });
 
 const classes = landingClasses.filter(
@@ -34,16 +34,19 @@ const questions: readonly Question[] = [
     question: "Can children learn self-defence?",
     answer:
       "Yes. The kids’ programme takes children from 3 years old and is based on Brazilian jiu-jitsu, in groups by age.",
+    link: { href: "/kids-jiu-jitsu", label: "Kids’ jiu-jitsu classes" },
   },
   {
     question: "Should I take a course or a weekly class?",
     answer: `A course covers one subject over a few set dates. Weekly classes go further and start at ${planPrice("town-adult-2x")} a month, after your free class.`,
+    link: { href: "/beginners-jiu-jitsu", label: "Jiu-jitsu for beginners" },
   },
 ];
 
 export default function SelfDefencePage() {
   return (
     <TopicPage
+      path="/self-defence"
       closing={{
         title: "Start with one class",
         text: "Meet the coaches, try it, and choose a course or a weekly class after that.",
@@ -68,6 +71,10 @@ export default function SelfDefencePage() {
       </section>
       <Passages
         passages={[
+          {
+            title: "Women’s only courses",
+            text: "The academy runs women’s only self-defence courses at Town, in St Helier. They have a few set dates and you do not need a membership. When one is open, its dates, ages, coach and price are in the list on this page.",
+          },
           {
             title: "Holds before strikes",
             text: "Jiu-jitsu trains what to do when somebody grabs you: posture, distance, getting free and getting back to your feet.",

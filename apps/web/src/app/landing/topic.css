@@ -266,3 +266,29 @@
     font-size: 1.875rem;
   }
 }
+
+/* The page for addresses that no longer exist */
+.lp .lost {
+  display: grid;
+  align-content: center;
+  gap: 1.5rem;
+  min-height: 80svh;
+  padding: calc(var(--bar) + 3rem) var(--side) 4rem;
+  background: var(--purple);
+  color: var(--white);
+}
+/* Too short a page for the header to change ground, so it leaves with the opening. */
+.lp:has(.lost) .bar {
+  position: absolute;
+}
+.lp .lost .lead {
+  margin-top: 0;
+}
+.lp .lost h1 {
+  font-size: var(--f-head);
+}
+.lp .lost > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

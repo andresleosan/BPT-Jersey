@@ -23,6 +23,11 @@ const questions: readonly Question[] = [
       "From 3 years old. At Town the groups are 3 to 6, 7 to 9 and 10 to 12. At West they are 3 to 7 and 8 to 12.",
   },
   {
+    question: "What days are the kids’ classes?",
+    answer:
+      "At Town, on Monday and Wednesday afternoons and Saturday mornings. At West, children from 3 to 7 train on Tuesday and children from 8 to 12 on Thursday, from 17:30 to 18:15.",
+  },
+  {
     question: "How much do kids’ classes cost?",
     answer: `One class a week costs ${planPrice("town-kids-1x")} a term at either site. Two classes a week cost ${planPrice("town-kids-2x")} a term at Town and ${planPrice("west-kids-2x")} at West, with the kids’ open mat included.`,
   },
@@ -34,6 +39,7 @@ const questions: readonly Question[] = [
   {
     question: "What about teenagers?",
     answer: `Teens are 12 to 15. At Town they share the kids’ memberships, and at West a teens’ membership costs ${planPrice("west-teens")} a month. From 16 they join the adult classes.`,
+    link: { href: "/beginners-jiu-jitsu", label: "Adult beginners, from 16" },
   },
   {
     question: "How do I book for my child?",
@@ -45,6 +51,7 @@ const questions: readonly Question[] = [
 export default function KidsPage() {
   return (
     <TopicPage
+      path="/kids-jiu-jitsu"
       closing={{
         title: "Let them try one class",
         text: "Book one class and decide after that.",
@@ -52,11 +59,14 @@ export default function KidsPage() {
       facts={[
         { name: "Ages", value: "3 to 12" },
         { name: "Class length", value: "45 minutes, one hour for the oldest group on Saturday" },
-        { name: "Where", value: "Town and West. New starters begin at Town" },
+        {
+          name: "Where",
+          value: "Town (13 Library Place, St Helier) and West. New starters begin at Town",
+        },
         { name: "Price", value: `From ${planPrice("town-kids-1x")} a term` },
         { name: "First class", value: "Free" },
       ]}
-      lead="Brazilian jiu-jitsu for children from 3 years old, in St Helier and the west of the island. They train with others close to their age, and the first class is free."
+      lead="Martial arts for kids in Jersey: Brazilian jiu-jitsu (BJJ) from 3 years old, in St Helier and the west of the island. Children train with others close to their age, and the first class is free."
       questions={questions}
       questionsTitle="What parents ask"
       title="Kids’ jiu-jitsu in Jersey"
