@@ -13,7 +13,7 @@ describe("public academy content", () => {
     ]);
     expect(academyContent.identity.titleLines.join(" ")).toBe(academyContent.identity.title);
     expect(academyContent.identity.intro).toBe(
-      "Gi and No-Gi classes in St Helier and the west of the island, from 6am sessions before work to evening classes. Your first class is free.",
+      "Gi and No-Gi classes in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
     );
     expect(academyContent.locations).toEqual([
       {

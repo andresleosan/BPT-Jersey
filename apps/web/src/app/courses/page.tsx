@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 
+import { publicPage } from "../site-metadata";
 import { CourseCatalogue } from "./course-catalogue";
 import "./courses.css";
 
-export const metadata: Metadata = {
-  title: "Courses and seminars | BPT Jersey",
+export const metadata: Metadata = publicPage({
+  path: "/courses",
+  title: "Jiu-Jitsu and Self-Defence Courses in Jersey",
   description:
-    "Explore focused BPT Jersey courses and seminars with set dates, clear coaching and one programme fee.",
-  alternates: { canonical: "/courses" },
-};
+    "Short jiu-jitsu and self-defence courses and seminars in Jersey, with fixed dates. No regular membership is required.",
+});
 
 export default function CoursesPage() {
   return (

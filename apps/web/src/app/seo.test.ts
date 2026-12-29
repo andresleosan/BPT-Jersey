@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { metadata as homeMetadata } from "./page";
@@ -38,8 +40,8 @@ describe("canonical host", () => {
 describe("robots", () => {
   const rules = robots().rules as { allow?: string; disallow?: string[] };
 
-  it("keeps every signed-in surface out of the index", () => {
-    expect(rules.disallow).toEqual(["/account", "/admin", "/auth", "/coach", "/login", "/staff"]);
+  it("lets crawlers open every page, so they can read the noindex header of the private ones", () => {
+    expect(rules.disallow).toBeUndefined();
   });
 
   it("still allows the marketing surface", () => {
@@ -55,6 +57,10 @@ describe("sitemap", () => {
   it("lists the public pages, each on the canonical host", () => {
     expect(sitemap().map((entry) => entry.url)).toEqual([
       `${SITE_URL}/`,
+      `${SITE_URL}/beginners-jiu-jitsu`,
+      `${SITE_URL}/kids-jiu-jitsu`,
+      `${SITE_URL}/self-defence`,
+      `${SITE_URL}/courses`,
       `${SITE_URL}/enrol`,
       `${SITE_URL}/shop`,
     ]);
@@ -64,11 +70,15 @@ describe("sitemap", () => {
     for (const entry of sitemap()) expect(entry.lastModified).toBeUndefined();
   });
 
-  it("lists no page that robots.txt disallows", () => {
-    const disallowed = (robots().rules as { disallow?: string[] }).disallow ?? [];
+  it("lists no page that the headers keep out of the index", () => {
+    const headers = readFileSync(new URL("../../public/_headers", import.meta.url), "utf8");
+    const hidden = [...headers.matchAll(/^(\/\S+)\n {2}X-Robots-Tag: noindex/gmu)].map((m) =>
+      m[1]!.replace("/*", ""),
+    );
+    expect(hidden).toContain("/account");
     for (const entry of sitemap()) {
       const path = new URL(entry.url).pathname;
-      expect(disallowed.some((prefix) => path.startsWith(prefix))).toBe(false);
+      expect(hidden.some((prefix) => path.startsWith(prefix))).toBe(false);
     }
   });
 });

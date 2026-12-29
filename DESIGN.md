@@ -238,6 +238,12 @@ this file still applies to every other screen.
 - **Timetable:** the whole week on one board, white for Gi and purple for No-Gi. Filters dim what
   does not match, so nothing moves.
 - **No underlined text:** links are buttons or whole blocks.
+- **Questions:** native `details` on paper before the close, several may stay open, whole questions
+  in Source Sans rather than capitals. The answers live in the HTML and feed the FAQ data.
+- **Pages for one audience** (`/beginners-jiu-jitsu`, `/kids-jiu-jitsu`, `/self-defence`,
+  `landing/topic-page.tsx`): the same header, tokens and closing belt. Purple opening with the facts
+  on one ticket, a real table of times on paper, short passages on white, price tickets. No photo
+  until there is a real one of that class.
 - **Data stays live:** courses and coaches come from the public endpoints; timetable, sites, shop
   and prices from `academy.ts` and the plan catalogue. The island is the public-domain Natural Earth
   coastline.

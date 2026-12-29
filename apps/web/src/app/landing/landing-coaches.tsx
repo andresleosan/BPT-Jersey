@@ -63,16 +63,9 @@ function Photo({ coach, eager }: Readonly<{ coach: Coach; eager?: boolean }>) {
   );
 }
 
-/**
- * Who teaches. A plain grid by default; when motion is welcome and the window is tall enough, one
- * frame stays pinned, the scroll changes the coach, and the belt behind takes that coach's rank.
- */
-export function LandingCoaches() {
+/** The live list, or null while it loads. */
+function useCoaches(): readonly Coach[] | null {
   const [coaches, setCoaches] = useState<readonly Coach[] | null>(endpoint ? null : fallback);
-  const [pinned, setPinned] = useState(false);
-  const [active, setActive] = useState(0);
-  const track = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!endpoint) return;
     const controller = new AbortController();
@@ -89,6 +82,42 @@ export function LandingCoaches() {
       });
     return () => controller.abort();
   }, []);
+  return coaches;
+}
+
+/** Who teaches, in one still row, for the pages of one audience. The whole story is on the home page. */
+export function CoachRow() {
+  const coaches = useCoaches();
+  return (
+    <section aria-labelledby="crew-title" className="crew" id="coaches">
+      <h2 data-r="rise" id="crew-title">
+        Who teaches
+      </h2>
+      <ul>
+        {(coaches ?? fallback).map((coach) => (
+          <li key={coach.name}>
+            <div className="team-photo">{coaches ? <Photo coach={coach} /> : null}</div>
+            <h3>{quoted(coach.name)}</h3>
+            <p>{coach.beltLabel}</p>
+          </li>
+        ))}
+      </ul>
+      <a className="btn btn-white" href="/#coaches">
+        Meet the coaches
+      </a>
+    </section>
+  );
+}
+
+/**
+ * Who teaches. A plain grid by default; when motion is welcome and the window is tall enough, one
+ * frame stays pinned, the scroll changes the coach, and the belt behind takes that coach's rank.
+ */
+export function LandingCoaches() {
+  const coaches = useCoaches();
+  const [pinned, setPinned] = useState(false);
+  const [active, setActive] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!coaches?.length) return;
@@ -204,9 +233,12 @@ export function LandingCoaches() {
       <h2 id="coaches-title">Your coaches</h2>
       <ol className="team-grid">
         {coaches === null
-          ? [0, 1, 2].map((index) => (
-              <li aria-hidden="true" key={index}>
+          ? // The names are in the static page; the live list brings the photos.
+            fallback.map((coach) => (
+              <li key={coach.name}>
                 <div className="team-photo" />
+                <h3>{quoted(coach.name)}</h3>
+                <p>{coach.beltLabel}</p>
               </li>
             ))
           : coaches.map((coach) => (

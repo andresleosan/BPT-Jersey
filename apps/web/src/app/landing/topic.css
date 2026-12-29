@@ -1,0 +1,260 @@
+/* The pages for one audience. Same tokens and pieces as the landing (landing.css); only the opening,
+   the table of times and the short passages are new. */
+.lp .topic {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  align-items: center;
+  min-height: min(100svh, 52rem);
+  padding: calc(var(--bar) + clamp(2.5rem, 5vw, 4.5rem)) var(--side) clamp(3rem, 6vw, 5.5rem);
+  background: var(--purple);
+  color: var(--white);
+}
+.lp .topic-copy {
+  display: grid;
+  justify-items: start;
+}
+.lp .topic h1 {
+  max-width: 14ch;
+  font-size: clamp(3.25rem, 7.4vw, 7.5rem);
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+}
+.lp .whole {
+  white-space: nowrap;
+}
+.lp .topic .lead {
+  max-width: 38ch;
+}
+.lp .topic .btn {
+  margin-top: clamp(1.75rem, 3.4svh, 2.5rem);
+}
+.lp .topic :focus-visible {
+  outline-color: var(--lime);
+}
+
+/* What people ask first, on a ticket: torn after the first line */
+.lp .facts {
+  --tear: 9.5rem;
+  border-radius: 1.25rem;
+  background: var(--white);
+  color: var(--ink);
+  mask:
+    radial-gradient(circle 0.875rem at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 0.875rem at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.lp .facts > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.125rem 2.25rem;
+}
+.lp .facts > div:first-child {
+  align-content: center;
+  height: var(--tear);
+  background: linear-gradient(90deg, var(--rule) 55%, #0000 0) 1.5rem 100% / 0.875rem 2px repeat-x;
+}
+.lp .facts > div:nth-child(2) {
+  padding-top: 1.75rem;
+}
+.lp .facts > div:last-child {
+  padding-bottom: 2rem;
+}
+.lp .facts dt {
+  color: var(--ink-soft);
+}
+.lp .facts dd {
+  font-size: var(--f-lead);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.lp .facts > div:first-child dd {
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 4.2vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--purple);
+}
+
+/* Times */
+.lp .times {
+  padding: var(--room) var(--side);
+}
+.lp :is(.times, .topic-prices) .head {
+  gap: 1.5rem;
+}
+.lp .times table {
+  width: 100%;
+  margin: 1.5rem 0 2rem;
+  border-collapse: separate;
+  border-spacing: 0 0.5rem;
+  table-layout: fixed;
+  text-align: left;
+}
+.lp .times thead th {
+  padding: 0 2rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.lp .times .times-site th {
+  padding: 1.75rem 0 0.25rem;
+  font-family: var(--display);
+  font-size: var(--f-card);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.lp .times tr:not(.times-site) > :is(td, th[scope="row"]) {
+  padding: 1rem 2rem;
+  background: var(--white);
+}
+.lp .times tr > td:first-child {
+  border-radius: var(--r) 0 0 var(--r);
+}
+.lp .times tr > td:last-child {
+  border-radius: 0 var(--r) var(--r) 0;
+}
+.lp .times th[scope="row"] {
+  font-weight: 700;
+}
+.lp .times .times-at {
+  font-family: var(--display);
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--purple);
+}
+
+/* Who teaches, in one row */
+.lp .crew {
+  padding: var(--room) var(--side);
+  background: var(--night);
+  color: var(--white);
+}
+.lp .crew :focus-visible {
+  outline-color: var(--lime);
+}
+.lp .crew ul {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2rem 1.25rem;
+  margin: clamp(2rem, 3.6vw, 3rem) 0 2.5rem;
+}
+.lp .crew h3 {
+  margin-top: 1rem;
+  font-size: 1.5rem;
+}
+.lp .crew li p {
+  margin-top: 0.375rem;
+  color: var(--lav);
+}
+
+/* Two paper sections in a row share one gap */
+.lp :is(.times, .topic-prices) + .ask {
+  padding-top: 0;
+}
+
+/* Passages */
+.lp .about {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  align-items: start;
+  padding: var(--room) var(--side);
+  background: var(--white);
+}
+.lp .about-list {
+  display: grid;
+  gap: 2.5rem;
+}
+.lp .about h3 {
+  font-size: var(--f-card);
+}
+.lp .about-list p {
+  margin-top: 0.75rem;
+  max-width: 56ch;
+  font-size: var(--f-lead);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.lp .topic-prices .head {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lp .fee h3 {
+  padding: 1.25rem 1rem 1.25rem 2rem;
+  font-size: var(--f-card);
+  line-height: 1;
+}
+
+@media (max-width: 60rem) {
+  .lp .topic,
+  .lp .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp .topic {
+    min-height: 0;
+  }
+  .lp .crew ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 48rem) {
+  .lp .topic .btn {
+    width: 100%;
+  }
+  .lp .facts > div {
+    padding-inline: 1.5rem;
+  }
+  /* Each class becomes a block: the time and who it is for, then the days */
+  .lp .times thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lp .times :is(table, tbody) {
+    display: grid;
+    gap: 0.625rem;
+  }
+  .lp .times .times-site {
+    padding-top: 1rem;
+  }
+  .lp .times tr:not(.times-site) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.375rem 1rem;
+    align-items: baseline;
+    padding: 1rem 1.25rem 1.125rem;
+    border-radius: var(--r);
+    background: var(--white);
+  }
+  .lp .times tr:not(.times-site) > :is(td, th[scope="row"]) {
+    padding: 0;
+    background: none;
+  }
+  .lp .times th[scope="row"] {
+    text-align: right;
+  }
+  .lp .times tr > td:last-child {
+    grid-column: 1 / -1;
+  }
+  .lp .crew ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp .fee h3 {
+    align-self: end;
+    padding: 1.25rem 0.75rem 0.25rem 1.25rem;
+    font-size: 1.875rem;
+  }
+}

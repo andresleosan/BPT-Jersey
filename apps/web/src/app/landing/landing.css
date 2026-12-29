@@ -165,6 +165,7 @@
   line-height: 1.45;
   color: var(--ink-soft);
   max-width: 38ch;
+  text-wrap: pretty;
 }
 
 /* Buttons */
@@ -1344,6 +1345,98 @@
   r: 19px;
 }
 
+/* Questions: what the reader still wants to know, on paper, before the page asks for the class */
+.lp .ask {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  align-items: start;
+  padding: var(--room) var(--side);
+}
+.lp .ask-say p {
+  margin-top: 1.5rem;
+  max-width: 32ch;
+  font-size: var(--f-lead);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.lp .ask-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.lp .ask details {
+  border-top: 2px solid var(--rule);
+  interpolate-size: allow-keywords;
+}
+.lp .ask details:last-child {
+  border-bottom: 2px solid var(--rule);
+}
+.lp .ask summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 4.5rem;
+  padding: 1rem 3.5rem 1rem 0;
+  list-style: none;
+  cursor: pointer;
+}
+.lp .ask summary::-webkit-details-marker {
+  display: none;
+}
+.lp .ask summary::before,
+.lp .ask summary::after {
+  content: "";
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  width: 1.25rem;
+  height: 3px;
+  margin-top: -1.5px;
+  background: var(--purple);
+  transition: transform 0.45s var(--out);
+}
+.lp .ask summary::after {
+  transform: rotate(90deg);
+}
+.lp .ask [open] > summary::after {
+  transform: none;
+}
+/* Whole questions are read, not said out loud, so they stay in the reading face. */
+.lp .ask h3 {
+  font-family: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.lp .ask details > p {
+  max-width: 58ch;
+  padding: 0 3.5rem 1.75rem 0;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.lp .ask details::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 0.5s var(--out),
+    opacity 0.35s,
+    content-visibility 0.5s allow-discrete;
+}
+.lp .ask details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .lp .ask summary:hover h3 {
+    color: var(--violet);
+  }
+}
+
 /* Closing */
 .lp .closing {
   position: relative;
@@ -1396,9 +1489,17 @@
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  margin-left: auto;
   font-weight: 600;
   color: var(--white);
+}
+.lp .foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  width: 100%;
+}
+.lp .foot-staff {
+  margin-left: auto;
 }
 .lp .dock {
   display: none;
@@ -1471,11 +1572,23 @@
     max-width: 7.25rem;
   }
   .lp .who,
+  .lp .ask,
   .lp .places {
     grid-template-columns: minmax(0, 1fr);
   }
   .lp .who-say {
     position: static;
+  }
+  /* In one column the way to ask comes after the answers */
+  .lp .ask {
+    gap: 1.5rem;
+  }
+  .lp .ask-say {
+    display: contents;
+  }
+  .lp .ask-say :is(p, .ask-act) {
+    order: 1;
+    margin-top: 0;
   }
   .lp :is(.prices, .shop) .head {
     grid-template-columns: minmax(0, 1fr);
@@ -1623,6 +1736,12 @@
   .lp .who summary {
     min-height: 4.75rem;
   }
+  .lp .ask-act > * {
+    flex: 1 0 auto;
+  }
+  .lp .ask-act span .btn {
+    width: 100%;
+  }
   .lp .switch {
     display: flex;
   }
@@ -1687,7 +1806,7 @@
   .lp footer {
     padding-bottom: 6.5rem;
   }
-  .lp footer a {
+  .lp .foot-staff {
     margin-left: 0;
   }
   .lp .dock {

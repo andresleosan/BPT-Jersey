@@ -1,45 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import type { PlanDraft } from "@bpt-jersey/domain/memberships";
 import { PRIVATE_LESSON_OPTIONS } from "@bpt-jersey/domain/private-lessons";
 
-import { describePlanAccess, publicPlanGroups } from "../../lib/plan-copy";
-
-type Row = Readonly<{
-  key: string;
-  title: string;
-  lines: readonly string[];
-  amount: string;
-  per: string;
-}>;
-
-const per = { "per-session": "a class", monthly: "a month", term: "a term" } as const;
-const pounds = (minor: number) =>
-  minor % 100 === 0
-    ? `£${minor / 100}`
-    : new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(minor / 100);
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-const planRow = (plan: PlanDraft): Row => ({
-  key: plan.planId,
-  title: plan.classSites.join(" and "),
-  lines: describePlanAccess(plan).split(" · ").map(sentence),
-  amount: pounds(plan.priceMinor),
-  per: per[plan.billingPeriod],
-});
-
-// Town, West, West by the class, then the plan that covers both; publicPlanGroups drops office-only plans.
-const plans = publicPlanGroups()
-  .flatMap((group) => group.plans)
-  .sort(
-    (a, b) =>
-      a.classSites.length - b.classSites.length ||
-      (a.classSites[0] ?? "").localeCompare(b.classSites[0] ?? "") ||
-      Number(a.billingPeriod === "per-session") - Number(b.billingPeriod === "per-session"),
-  );
-const rowsFor = (type: "adult" | "teens" | "kids") =>
-  plans.filter((plan) => plan.eligibleParticipantTypes.includes(type)).map(planRow);
+import { pounds, rowsFor, type Row } from "./plans";
 
 /** Every list is in the static page; once the script runs, the tabs choose which one shows. */
 const panels: readonly { key: string; label: string; rows: readonly Row[] }[] = [
@@ -53,6 +17,7 @@ const panels: readonly { key: string; label: string; rows: readonly Row[] }[] = 
       {
         key: "single",
         title: "One lesson",
+        classes: "One lesson",
         lines: [
           "One-to-one, 45 minutes, ages 16 and over",
           "The office calls you to set the day and time",
@@ -63,6 +28,7 @@ const panels: readonly { key: string; label: string; rows: readonly Row[] }[] = 
       {
         key: "monthly",
         title: "One lesson a week",
+        classes: "One lesson a week",
         lines: ["One-to-one, every week for a month"],
         amount: pounds(PRIVATE_LESSON_OPTIONS.monthly.priceMinor),
         per: "a month",
@@ -70,6 +36,7 @@ const panels: readonly { key: string; label: string; rows: readonly Row[] }[] = 
       {
         key: "pack-10",
         title: "10 lessons",
+        classes: "10 lessons",
         lines: ["To use within 3 months"],
         amount: pounds(PRIVATE_LESSON_OPTIONS["pack-10"].priceMinor),
         per: "in total",

@@ -18,14 +18,52 @@ export const SITE_URL = "https://www.bptjersey.com";
 export const rootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "BPT Jersey | Brazilian Jiu-Jitsu Academy",
+    default: "BPT Jersey | Brazilian Jiu-Jitsu (BJJ) in St Helier, Jersey",
     template: "%s | BPT Jersey",
   },
   description:
-    "Train Brazilian Jiu-Jitsu with Brazilian Power Team Jersey and manage every academy touchpoint in one clear place.",
+    "Brazilian jiu-jitsu, MMA and self-defence classes for adults and kids in St Helier and the west of Jersey.",
   icons: {
     icon: "/favicon.png",
     shortcut: "/favicon.png",
     apple: "/favicon.png",
   },
 };
+
+/**
+ * Metadata of one page that people may find in a search or share: its own canonical, and a card with
+ * the academy's picture. The title gets " | BPT Jersey" from the template unless it is absolute.
+ */
+export function publicPage({
+  path,
+  title,
+  description,
+  absoluteTitle = false,
+}: Readonly<{
+  path: string;
+  title: string;
+  description: string;
+  absoluteTitle?: boolean;
+}>): Metadata {
+  const image = {
+    url: "/og/bpt-jersey.jpg",
+    width: 1200,
+    height: 630,
+    alt: "BPT Jersey: Brazilian jiu-jitsu and self-defence, with Professor Miro in a black belt",
+  };
+  return {
+    title: absoluteTitle ? { absolute: title } : title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      title,
+      description,
+      url: path,
+      siteName: "BPT Jersey",
+      locale: "en_GB",
+      type: "website",
+      images: [image],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}

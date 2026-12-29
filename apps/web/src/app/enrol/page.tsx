@@ -912,7 +912,14 @@ function EnrolContent() {
   }
 
   if (status === "loading") {
-    return <div className="client-auth-loading" aria-busy="true" />;
+    // This is also the page a crawler reads, so it says what it is while the session is checked.
+    return (
+      <main className="enrol-page" id="main-content" aria-labelledby="enrol-title">
+        <p className="account-eyebrow">BPT Jersey / Join</p>
+        <h1 id="enrol-title">Join the academy</h1>
+        <div className="client-auth-loading" aria-busy="true" />
+      </main>
+    );
   }
 
   if (!signedIn) {

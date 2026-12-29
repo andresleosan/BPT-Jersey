@@ -10,6 +10,8 @@ import {
   publicCourseSlots,
   type PublicCourseSlot,
 } from "../../../lib/courses/course-public-client";
+import { SITE_URL } from "../../site-metadata";
+import { courseEvents, JsonLd } from "../../structured-data";
 
 function courseEndTime(value: string): string {
   return new Date(value).toLocaleTimeString("en-GB", {
@@ -50,6 +52,7 @@ export function CourseDetail() {
     ])
       .then(([courseValue, slotValue]) => {
         setCourse(courseValue);
+        document.title = `${courseValue.title} | BPT Jersey`;
         setSlots(slotValue);
       })
       .catch((failure: unknown) => {
@@ -98,8 +101,11 @@ export function CourseDetail() {
     );
   }
 
+  const events = slots ? courseEvents(course, slots.items) : null;
   return (
     <>
+      <link href={`${SITE_URL}/courses/view?course=${course.courseId}`} rel="canonical" />
+      {events ? <JsonLd data={events} /> : null}
       <header className="course-detail-hero">
         <p className="course-eyebrow">
           {course.kind === "seminar" ? "BPT Jersey seminar" : "BPT Jersey course"}

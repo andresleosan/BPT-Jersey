@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { PLAN_CATALOG } from "@bpt-jersey/domain/memberships";
 
 import { academyContent } from "../content/academy";
 import "./landing/landing.css";
@@ -13,62 +12,48 @@ import { LandingEffects } from "./landing/landing-effects";
 import { LandingPrices } from "./landing/landing-prices";
 import { LandingTimetable } from "./landing/landing-timetable";
 import { NextClassTicket } from "./landing/next-class-ticket";
+import { planPrice } from "./landing/plans";
+import { homeQuestions, Questions } from "./landing/questions";
+import { Dock, SiteFooter, SiteHeader } from "./landing/site-chrome";
+import { publicPage } from "./site-metadata";
+import { academyData, JsonLd } from "./structured-data";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
-
-/** "2026-08-07" -> "7 August 2026", read as a calendar date so no time zone can shift it. */
-function checkedOn(isoDate: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
-}
+export const metadata: Metadata = publicPage({
+  path: "/",
+  title: "BPT Jersey | Brazilian Jiu-Jitsu (BJJ) in St Helier, Jersey",
+  absoluteTitle: true,
+  description:
+    "Brazilian jiu-jitsu, MMA and self-defence classes for adults and for kids from 3, in St Helier and the west of Jersey. Your first class is free.",
+});
 
 const order = (index: number) => ({ "--i": index }) as CSSProperties;
-const price = (planId: string) =>
-  `£${(PLAN_CATALOG.find((plan) => plan.planId === planId)?.priceMinor ?? 0) / 100}`;
-
-const sections = [
-  { href: "#courses", label: "Courses" },
-  { href: "#programmes", label: "Who the classes are for" },
-  { href: "#timetable", label: "Timetable" },
-  { href: "#coaches", label: "Coaches" },
-  { href: "#prices", label: "Prices" },
-  { href: "#shop", label: "Club shop" },
-  { href: "#locations", label: "Locations" },
-] as const;
-
 const programmes = [
   {
     title: "Beginners",
     description:
       "No experience needed. Come to a free class first, and a coach will help you pick the right one to start with.",
     facts: [],
-    href: "/enrol",
-    action: "Book a free class",
+    href: "/beginners-jiu-jitsu",
+    action: "How to start",
   },
   {
     title: "Kids and teens",
     description:
       "Age-group programmes based on Brazilian jiu-jitsu, with focus, coordination, teamwork and confidence.",
     facts: [
-      { name: "Kids, from", value: `${price("west-kids-1x")} a term` },
-      { name: "Teens at West", value: `${price("west-teens")} a month` },
+      { name: "Kids, from", value: `${planPrice("west-kids-1x")} a term` },
+      { name: "Teens at West", value: `${planPrice("west-teens")} a month` },
     ],
-    href: "#prices",
-    action: "See kids and teens prices",
+    href: "/kids-jiu-jitsu",
+    action: "See the kids’ classes",
   },
   {
     title: "Self-defence",
     description:
       "Short courses with fixed dates, from an introduction to jiu-jitsu to self-defence.",
     facts: [],
-    href: "#courses",
-    action: "See the courses",
+    href: "/self-defence",
+    action: "See self-defence classes",
   },
   {
     title: "Already training",
@@ -89,55 +74,17 @@ export default function HomePage() {
         Skip to main content
       </a>
 
-      <header className="bar">
-        <a aria-label="BPT Jersey home" className="mark" href="#top">
-          <Image alt="BPT Jersey logo" height={96} src="/bpt-jersey-logo.png" width={96} />
-          <b>BPT Jersey</b>
-        </a>
-        <nav aria-label="Primary navigation">
-          {sections
-            .filter((section) =>
-              ["#courses", "#timetable", "#coaches", "#prices"].includes(section.href),
-            )
-            .map((section) => (
-              <a href={section.href} key={section.href}>
-                {section.label}
-              </a>
-            ))}
-          <a href="/shop">Shop</a>
-        </nav>
-        <a className="signin" href="/login">
-          Sign in
-        </a>
-        <a className="btn btn-lime" href="/enrol">
-          Book a free class
-        </a>
-        <details className="menu">
-          <summary>Menu</summary>
-          <div>
-            {sections.map((section) => (
-              <a href={section.href} key={section.href}>
-                {section.label}
-              </a>
-            ))}
-            <a href="/login">Sign in</a>
-            <a className="btn btn-lime" href="/enrol">
-              Book a free class
-            </a>
-          </div>
-        </details>
-      </header>
+      <SiteHeader home />
 
       <main id="main-content" tabIndex={-1}>
         <div className="opening" data-belt-root="">
           <div className="hero" id="top">
             <div className="hero-copy">
-              <h1 aria-label={academyContent.identity.title}>
+              {/* Plain hyphens and a space after each line: search engines print this text as it is. */}
+              <h1>
                 {academyContent.identity.titleLines.map((line, index) => (
-                  <span aria-hidden="true" className="ln" key={line} style={order(index)}>
-                    <span>
-                      {line.replace("Jiu-Jitsu", "Jiu\u2011Jitsu").replace("-D", "\u2011D")}
-                    </span>
+                  <span className="ln" key={line} style={order(index)}>
+                    <span>{line}</span>{" "}
                   </span>
                 ))}
               </h1>
@@ -150,12 +97,16 @@ export default function HomePage() {
               </div>
             </div>
             <figure className="hero-pro">
-              <Image
+              {/* A plain img: next/image cannot offer two sizes in a static export, and phones need the small one. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 alt={`${professor.name} in a black gi and black belt, smiling`}
                 data-subject=""
+                fetchPriority="high"
                 height={1600}
-                priority
+                sizes="(max-width: 60rem) min(88vw, 34rem), min(41.25vw, 66svh, 45rem)"
                 src="/landing/miro-cutout.webp"
+                srcSet="/landing/miro-cutout-750.webp 750w, /landing/miro-cutout.webp 1200w"
                 width={1200}
               />
               <figcaption>
@@ -311,6 +262,8 @@ export default function HomePage() {
           <Island />
         </section>
 
+        <Questions questions={homeQuestions} title="Before your first class" />
+
         <section aria-labelledby="contact-title" className="closing" data-belt-root="" id="contact">
           <ClosingBelt />
           <div className="closing-copy">
@@ -329,23 +282,10 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer>
-        <p>
-          Brazilian Power Team Jersey. Timetable checked {checkedOn(academyContent.lastVerified)}.
-        </p>
-        <p>
-          Copyright © 2026 <strong>Jersey Jiu-Jitsu Limited</strong>, company number 163798. All
-          rights reserved.
-        </p>
-        <a href="/staff/login">Staff sign-in</a>
-      </footer>
-
-      <div className="dock">
-        <a className="btn btn-lime" href="/enrol">
-          Book a free class
-        </a>
-      </div>
+      <SiteFooter />
+      <Dock />
       <LandingEffects />
+      <JsonLd data={academyData} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { CourseDetail } from "./course-detail";
 import "../courses.css";
 
 export const metadata: Metadata = {
-  title: "Course details | BPT Jersey",
+  title: "Course details",
 };
 
 export default function CourseViewPage() {

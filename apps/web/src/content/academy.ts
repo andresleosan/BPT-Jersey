@@ -47,7 +47,15 @@ export const academyContent = {
     title: "Brazilian Jiu-Jitsu & Self-Defence",
     titleLines: ["Brazilian", "Jiu-Jitsu &", "Self-Defence"] as const,
     intro:
-      "Gi and No-Gi classes in St Helier and the west of the island, from 6am sessions before work to evening classes. Your first class is free.",
+      "Gi and No-Gi classes in St Helier and the west of Jersey, from 6am sessions before work to evening classes. Your first class is free.",
+  },
+  /** Confirmed by Luis on 2026-12-29; keep it equal to the Google profile and the social pages. */
+  contact: {
+    phone: "07797 951117",
+    phoneE164: "+447797951117",
+    email: "bptjersey@gmail.com",
+    instagram: "https://www.instagram.com/brazilianpowerteamjersey/",
+    googleMaps: "https://www.google.com/maps?cid=10069562328066762798",
   },
   locations: [
     {

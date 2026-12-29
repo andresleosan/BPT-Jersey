@@ -60,10 +60,12 @@ describe("public home", () => {
     expect(screen.getByText(/a coach will help you pick the right class/u)).toBeVisible();
   });
 
-  it("lists the addresses once and never advertises the administrative plan", () => {
+  it("keeps the address in the locations and never advertises the administrative plan", () => {
     render(<HomePage />);
 
-    expect(screen.getAllByText(/Office 9, 13 Library Place/u)).toHaveLength(1);
+    expect(
+      within(document.getElementById("locations")!).getByText(/Office 9, 13 Library Place/u),
+    ).toBeVisible();
     expect(screen.queryByText(/Transit/u)).toBeNull();
   });
 });
