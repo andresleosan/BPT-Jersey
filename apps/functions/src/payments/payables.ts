@@ -52,7 +52,7 @@ export type Payable = Readonly<{
 }>;
 
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
-const holdMilliseconds = 40 * 60_000; // The hosted link expires after 30 minutes.
+export const holdMilliseconds = 40 * 60_000; // The hosted link expires after 30 minutes.
 
 export async function readPayable(
   db: Firestore,

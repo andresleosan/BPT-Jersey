@@ -27,6 +27,7 @@ import { requireMemberAccountActor } from "../members/member-access-callables.js
 import { renderPaidInvoiceEmail } from "./invoice-email.js";
 import type { OnlinePaymentProvider } from "./online-provider.js";
 import {
+  holdMilliseconds,
   onlinePaymentRef,
   payableKind,
   payableReturnUrl,
@@ -369,8 +370,10 @@ export async function refreshOnlineCheckout(
   const lockRef = db.doc(`${base}/paymentInvoiceLocks/${invoiceId}`);
   const checkout = await db.runTransaction(async (tx) => {
     if (payableKind(invoiceId)) {
+      // The office may check an attempt the payer abandoned; it cannot start one.
       const payable = await readPayable(db, tx, actor.academyId, invoiceId);
-      if (payable?.ownerId !== actor.userId) throw denied();
+      const office = ["owner", "administrator"].includes(actor.role);
+      if (!payable || (payable.ownerId !== actor.userId && !office)) throw denied();
     } else await authorisedInvoice(db, tx, actor, invoiceId);
     const lock = await tx.get(lockRef);
     const snapshot = lock.exists
@@ -406,6 +409,14 @@ export async function refreshOnlineCheckout(
   } catch {
     throw new HttpsError("unavailable", "Payment status is temporarily unavailable.");
   }
+  // Without a token the payer never received a link, and any link has expired by now.
+  if (
+    payableKind(invoiceId) &&
+    inspection.status === "pending" &&
+    !checkout.providerToken &&
+    Date.parse(checkout.createdAt) + holdMilliseconds < Date.now()
+  )
+    inspection = { status: "expired" as const };
   if (inspection.status === "succeeded") {
     const { event } = inspection;
     if (

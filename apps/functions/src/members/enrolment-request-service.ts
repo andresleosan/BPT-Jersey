@@ -552,6 +552,14 @@ export function createEnrolmentRequestStore(
             throw new EnrolmentRequestStoreError("conflict", "Request id already used");
           return existing;
         }
+        // A denied request is deleted but its payment stays. Reusing the id must not reuse the money.
+        const paid = asDocument(
+          await transaction.get(
+            firestore.doc(`${collectionPath(academyId, "onlinePayments")}/${reference.id}`),
+          ),
+        );
+        if (paid.exists)
+          throw new EnrolmentRequestStoreError("conflict", "Request id already used");
         const hold = storedHold(asDocument(await transaction.get(holdReference)));
         let submission = input.submission;
         if (submission.existingMember) {
