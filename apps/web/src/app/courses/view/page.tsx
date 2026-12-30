@@ -1,30 +1,38 @@
 import type { Metadata } from "next";
 
+import "../../landing/landing.css";
+import { LandingEffects } from "../../landing/landing-effects";
+import { SiteFooter, SiteHeader } from "../../landing/site-chrome";
 import { CourseDetail } from "./course-detail";
 import "../courses.css";
 
 export const metadata: Metadata = {
   title: "Jiu-Jitsu Course in Jersey",
+  // functions/courses/view.js writes the description of each course.
+  description: null,
 };
 
 export default function CourseViewPage() {
   return (
-    <main className="course-page">
+    <>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <nav className="course-topnav" aria-label="Course navigation">
-        <a className="course-wordmark" href="/">
-          BPT Jersey
-        </a>
-        <div className="course-topnav-links">
-          <a href="/courses">All courses</a>
-          <a href="/account/courses">My courses</a>
-        </div>
-      </nav>
-      <div id="main-content">
-        <CourseDetail />
+      <div className="lp past-hero">
+        <SiteHeader />
       </div>
-    </main>
+      <main className="course-page course-public" id="main-content">
+        <nav aria-label="Courses">
+          <a className="course-back" href="/courses">
+            All courses
+          </a>
+        </nav>
+        <CourseDetail />
+      </main>
+      <div className="lp">
+        <SiteFooter />
+        <LandingEffects />
+      </div>
+    </>
   );
 }

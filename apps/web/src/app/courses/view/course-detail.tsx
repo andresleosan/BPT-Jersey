@@ -10,7 +10,6 @@ import {
   publicCourseSlots,
   type PublicCourseSlot,
 } from "../../../lib/courses/course-public-client";
-import { SITE_URL } from "../../site-metadata";
 import { courseEvents, JsonLd } from "../../structured-data";
 
 function courseEndTime(value: string): string {
@@ -93,22 +92,21 @@ export function CourseDetail() {
         <a href="/courses">Return to all courses</a>
       </div>
     ) : (
-      <div className="course-loading" role="status" aria-label="Loading course details">
-        <span />
-        <span />
-        <span />
-      </div>
+      <>
+        {/* Filled per course by functions/courses/view.js, so it reads without JavaScript. */}
+        <div dangerouslySetInnerHTML={{ __html: "" }} id="course-first" suppressHydrationWarning />
+        <div className="course-loading" role="status" aria-label="Loading course details">
+          <span />
+          <span />
+          <span />
+        </div>
+      </>
     );
   }
 
   const events = slots ? courseEvents(course, slots.items) : null;
   return (
     <>
-      <link href={`${SITE_URL}/courses/view?course=${course.courseId}`} rel="canonical" />
-      <meta
-        content={`${course.title}, at ${course.locationName} with ${course.instructorName}.${course.nextSessionAt ? ` Next session: ${courseDate(course.nextSessionAt)}.` : ""}`}
-        name="description"
-      />
       {events ? <JsonLd data={events} /> : null}
       <header className="course-detail-hero">
         <p className="course-eyebrow">

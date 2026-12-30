@@ -526,6 +526,34 @@
   font-weight: 700;
 }
 
+#course-first:not(:empty) + .course-loading {
+  display: none;
+}
+
+#course-first h2 {
+  margin-top: 3rem;
+}
+
+.course-public .course-detail-hero {
+  padding-top: clamp(1.5rem, 4vw, 3rem);
+}
+
+.course-public .course-detail-hero h1 {
+  max-width: 20ch;
+  font-size: clamp(2.6rem, 7vw, 5rem);
+  overflow-wrap: break-word;
+}
+
+.course-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: clamp(1.5rem, 4vw, 3rem);
+  color: var(--bpt-purple);
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .course-loading {
   display: grid;
   gap: 1rem;
