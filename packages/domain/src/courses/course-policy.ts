@@ -4,10 +4,13 @@ export function occupiesCourseSeat(e: CourseEnrolment, nowMs: number): boolean {
   if (["review", "approved", "withdrawal_requested"].includes(e.status)) return true;
   return ["held", "offered", "correction"].includes(e.status) && e.expiresAt !== null && Date.parse(e.expiresAt) > nowMs;
 }
-/** Paid requests need payment evidence; a completely free one waits for the office with none. */
+/**
+ * Paid requests need payment evidence; a completely free one waits for the office with none. A paid
+ * place in review without a screenshot was paid online: only the provider can put it there.
+ */
 export function awaitsCourseApproval(e: Pick<CourseEnrolment, "status" | "proofId" | "priceMinor" | "openToAll">): boolean {
   if (e.proofId) return ["review", "expired", "rejected", "cancelled"].includes(e.status);
-  return isCourseFree(e) && e.status === "review";
+  return (isCourseFree(e) || e.priceMinor > 0) && e.status === "review";
 }
 export function courseAge(dateOfBirth: string, onDate: string): number {
   const age = Number(onDate.slice(0, 4)) - Number(dateOfBirth.slice(0, 4));

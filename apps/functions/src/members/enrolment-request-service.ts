@@ -199,6 +199,8 @@ export class EnrolmentRequestStoreError extends Error {
 
 const safePathSegmentPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
+const openPaymentMessage =
+  "An online payment is still open for this request. Finish it, or wait 30 minutes and check its status.";
 export const ENROLMENT_REQUEST_QUERY_LIMIT = 200;
 export const ENROLMENT_REQUEST_SUBMITTER_QUERY_LIMIT = 20;
 
@@ -346,6 +348,26 @@ export function createEnrolmentRequestStore(
           "precondition",
           "This request was already resolved and cannot change",
         );
+      if (status === "withdrawn") {
+        const [inProgress, paid] = await Promise.all(
+          ["paymentInvoiceLocks", "onlinePayments"].map(async (collection) =>
+            asDocument(
+              await transaction.get(
+                firestore.doc(
+                  `${collectionPath(academyId, collection)}/${existing.enrolmentRequestId}`,
+                ),
+              ),
+            ).exists,
+          ),
+        );
+        if (paid)
+          throw new EnrolmentRequestStoreError(
+            "precondition",
+            "This request is already paid. Contact the academy to change it.",
+          );
+        if (inProgress)
+          throw new EnrolmentRequestStoreError("precondition", openPaymentMessage);
+      }
       const candidate = parseEnrolmentRequestRecord({
         ...existing,
         status,
@@ -840,6 +862,15 @@ export function createEnrolmentRequestStore(
           `${collectionPath(academyId, "enrolmentRequestHolds")}/${enrolmentHoldId(existing.submittedBy)}`,
         );
         const hold = asDocument(await transaction.get(holdReference));
+        const inProgress = asDocument(
+          await transaction.get(
+            firestore.doc(
+              `${collectionPath(academyId, "paymentInvoiceLocks")}/${existing.enrolmentRequestId}`,
+            ),
+          ),
+        );
+        if (inProgress.exists)
+          throw new EnrolmentRequestStoreError("precondition", openPaymentMessage);
         const attestations = asQuery(
           await transaction.get(
             firestore

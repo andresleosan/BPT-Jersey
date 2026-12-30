@@ -10,6 +10,7 @@ import {
 } from "@bpt-jersey/domain/members/enrolment-requests";
 import { createLevelCatalogStore } from "../levels/level-service.js";
 import { saveManualSubscription } from "../memberships/manual-subscription-service.js";
+import { readOnlinePayment } from "../payments/payables.js";
 import { newTrialAccessRecord } from "../memberships/trial-access-service.js";
 import {
   EnrolmentApprovalError,
@@ -60,13 +61,23 @@ export function createEnrolmentRegistration(
         ? { applicant: planIds[0]!, minors: planIds.slice(1) }
         : { minors: planIds };
       const total = enrolmentPaymentTotal(selections);
-      if (total > 0 && (!record.payment || record.payment.amountMinor !== total))
+      const online = record.payment
+        ? null
+        : await readOnlinePayment(db, record.academyId, record.enrolmentRequestId);
+      if (online && online.amountMinor !== total)
+        fail("This request was paid online for other plans. Refund it before changing the plans.");
+      if (total > 0 && !online && record.payment?.amountMinor !== total)
         fail(
-          "Payment evidence must match the selected plans. Ask the applicant to submit a complete request.",
+          record.payment
+            ? "Payment evidence must match the selected plans. Ask the applicant to submit a complete request."
+            : "The online payment for this request has not been completed yet.",
         );
     },
     async complete(record, studentIds, actor) {
       const students = enrolmentStudents(record);
+      const online = record.payment
+        ? null
+        : await readOnlinePayment(db, record.academyId, record.enrolmentRequestId);
       for (const [index, selection] of record.approvalSetup!.students.entries()) {
         const studentId = studentIds[index];
         if (!studentId) fail("The student record could not be confirmed.");
@@ -145,12 +156,13 @@ export function createEnrolmentRegistration(
               ? {
                   kind: "paid",
                   amountMinor: plan.priceMinor,
-                  method: "bank_transfer",
+                  method: online ? "other" : "bank_transfer",
                   reference: `enrolment-${record.requestId}-${index}`,
-                  occurredAt: `${record.payment!.paidOn}T00:00:00.000Z`,
+                  occurredAt: online ? online.paidAt : `${record.payment!.paidOn}T00:00:00.000Z`,
                 }
               : { kind: "pay-as-you-go" },
           },
+          online ?? undefined,
         );
       }
     },

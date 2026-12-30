@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Firestore, Transaction } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { z } from "zod";
 import {
@@ -26,6 +26,14 @@ import { isCurrentActorSession } from "../auth/active-session.js";
 import { requireMemberAccountActor } from "../members/member-access-callables.js";
 import { renderPaidInvoiceEmail } from "./invoice-email.js";
 import type { OnlinePaymentProvider } from "./online-provider.js";
+import {
+  onlinePaymentRef,
+  payableKind,
+  payableReturnUrl,
+  readOnlinePayment,
+  readPayable,
+  type OnlinePayment,
+} from "./payables.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
@@ -41,6 +49,13 @@ export async function paymentActor(request: CallableRequest<unknown>, officeOnly
   )
     throw denied();
   if (!office) await requireMemberAccountActor(request);
+  return actor;
+}
+
+/** Any signed-in account may pay for what it owns; a new applicant is still only a buyer. */
+export async function payerActor(request: CallableRequest<unknown>) {
+  const actor = requireUserActor(request);
+  if (!(await isCurrentActorSession(actor, request))) throw denied();
   return actor;
 }
 
@@ -144,6 +159,20 @@ async function savedPayerBilling(
   });
 }
 
+function contactBilling(payer: Readonly<{ name: string; email: string }>): BillingDetails {
+  const name = savedBillingDetailsSchema.shape.name.safeParse(payer.name);
+  const email = savedBillingDetailsSchema.shape.email.safeParse(payer.email);
+  return savedBillingDetailsSchema.parse({
+    name: name.success ? name.data : "",
+    email: email.success ? email.data : "",
+    line1: "",
+    line2: "",
+    city: "",
+    postalCode: "",
+    countryCode: "",
+  });
+}
+
 export async function prepareOnlineCheckout(
   db: Firestore,
   actor: UserActorContext,
@@ -158,8 +187,11 @@ export async function prepareOnlineCheckout(
   const now = new Date().toISOString();
   const configured =
     supportsCheckoutMethod(provider.methods, input.method) && provider.name !== "unconfigured";
+  const kind = payableKind(input.invoiceId);
   const claimed = await db.runTransaction(async (tx) => {
-    const invoice = await authorisedInvoice(db, tx, actor, input.invoiceId);
+    const payable = kind ? await readPayable(db, tx, actor.academyId, input.invoiceId) : null;
+    if (kind && payable?.ownerId !== actor.userId) throw denied();
+    const invoice = payable ? null : await authorisedInvoice(db, tx, actor, input.invoiceId);
     const previous = await tx.get(ref);
     if (previous.exists) {
       const record = checkoutRecordSchema.parse(previous.data());
@@ -178,11 +210,16 @@ export async function prepareOnlineCheckout(
     }
     if (provider.acceptsNewCheckouts === false)
       throw new HttpsError("failed-precondition", "Online checkout is temporarily paused.");
-    const balance = await invoiceBalance(db, tx, invoice);
-    if (invoice.status === "void" || invoice.status === "paid" || balance <= 0)
+    const balance = invoice ? await invoiceBalance(db, tx, invoice) : payable!.amountMinor;
+    if (
+      invoice
+        ? invoice.status === "void" || invoice.status === "paid" || balance <= 0
+        : !payable!.payable ||
+          (await readOnlinePayment(db, actor.academyId, input.invoiceId, tx)) !== null
+    )
       throw new HttpsError(
         "failed-precondition",
-        "This invoice no longer needs a payment. Refresh your account.",
+        "This no longer needs a payment. Refresh the page to see its status.",
       );
     const rateRef = db.doc(
       `${root(actor)}/paymentRateLimits/${digest(`${actor.userId}:${now.slice(0, 10)}`)}`,
@@ -191,14 +228,16 @@ export async function prepareOnlineCheckout(
     const count = Number(rate.get("count") ?? 0);
     if (!Number.isSafeInteger(count) || count >= 20)
       throw new HttpsError("resource-exhausted", "Too many payment requests. Contact the academy.");
-    const lockRef = db.doc(`${root(actor)}/paymentInvoiceLocks/${invoice.invoiceId}`);
+    const lockRef = db.doc(`${root(actor)}/paymentInvoiceLocks/${input.invoiceId}`);
     const lock = await tx.get(lockRef);
     if (configured && lock.exists)
       throw new HttpsError(
         "failed-precondition",
         "A payment is already in progress. Check its status before paying again.",
       );
-    const billing = input.billing ?? (await savedPayerBilling(db, tx, invoice));
+    const billing =
+      input.billing ??
+      (invoice ? await savedPayerBilling(db, tx, invoice) : contactBilling(payable!));
     const record = checkoutRecordSchema.parse({
       checkoutId,
       academyId: actor.academyId,
@@ -220,7 +259,10 @@ export async function prepareOnlineCheckout(
     });
     tx.create(ref, record);
     tx.set(rateRef, { count: count + 1, updatedAt: now });
-    if (configured) tx.create(lockRef, { checkoutId, createdAt: now });
+    if (configured) {
+      tx.create(lockRef, { checkoutId, createdAt: now });
+      payable?.hold?.(tx, now);
+    }
     return { record, created: true };
   });
   if (
@@ -235,7 +277,7 @@ export async function prepareOnlineCheckout(
     // A provider without idempotent creation can only create the original claimed session.
     const session = await provider.createCheckout(
       claimed.record,
-      "https://www.bptjersey.com/account/billing",
+      kind ? payableReturnUrl(kind) : "https://www.bptjersey.com/account/billing",
     );
     const url = new URL(session.checkoutUrl);
     if (
@@ -326,7 +368,10 @@ export async function refreshOnlineCheckout(
   const collection = db.collection(`${base}/onlineCheckouts`);
   const lockRef = db.doc(`${base}/paymentInvoiceLocks/${invoiceId}`);
   const checkout = await db.runTransaction(async (tx) => {
-    await authorisedInvoice(db, tx, actor, invoiceId);
+    if (payableKind(invoiceId)) {
+      const payable = await readPayable(db, tx, actor.academyId, invoiceId);
+      if (payable?.ownerId !== actor.userId) throw denied();
+    } else await authorisedInvoice(db, tx, actor, invoiceId);
     const lock = await tx.get(lockRef);
     const snapshot = lock.exists
       ? await tx.get(collection.doc(idSchema.parse(lock.get("checkoutId"))))
@@ -516,6 +561,8 @@ export async function settleOnlinePayment(
     });
     return;
   }
+  if (payableKind(checkout.invoiceId))
+    return settlePayable(db, provider, checkout, event, eventRef, fingerprint);
   if (!finance.recordProviderPayment) throw new Error("Provider settlement is unavailable");
   const manualReference = `online-${digest(`${provider.name}:${event.transactionId}`).slice(0, 40)}`;
   let payment;
@@ -594,5 +641,71 @@ export async function settleOnlinePayment(
         schemaVersion: 1,
       });
     if (lock.get("checkoutId") === checkout.checkoutId) tx.delete(lockRef);
+  });
+}
+
+/**
+ * Money confirmed before an invoice exists. It is written once per payable and moves the record on;
+ * the ledger entry follows with the office approval. If the record closed while the payer was on
+ * the provider's page, the money is still kept and the attempt is left for the office to refund.
+ */
+async function settlePayable(
+  db: Firestore,
+  provider: OnlinePaymentProvider,
+  checkout: CheckoutRecord,
+  event: VerifiedPaymentEvent,
+  eventRef: DocumentReference,
+  fingerprint: string,
+) {
+  const { academyId, checkoutId, invoiceId: payableId } = checkout;
+  const base = `academies/${academyId}`;
+  const ref = db.doc(`${base}/onlineCheckouts/${checkoutId}`);
+  const paymentRef = onlinePaymentRef(db, academyId, payableId);
+  const lockRef = db.doc(`${base}/paymentInvoiceLocks/${payableId}`);
+  await db.runTransaction(async (tx) => {
+    const seen = await tx.get(eventRef);
+    if (seen.exists) {
+      if (seen.get("fingerprint") !== fingerprint) throw new Error("Provider event conflict");
+      return;
+    }
+    const lock = await tx.get(lockRef);
+    const paid = await tx.get(paymentRef);
+    const payable = await readPayable(db, tx, academyId, payableId);
+    const now = new Date().toISOString();
+    const applies =
+      !paid.exists && payable?.live === true && payable.amountMinor === event.amountMinor;
+    const transactionId = `${provider.name}:${event.transactionId}`;
+    if (applies) {
+      const payment: OnlinePayment = {
+        payableId,
+        academyId,
+        checkoutId,
+        payerUserId: checkout.requestedBy,
+        amountMinor: event.amountMinor,
+        currency: event.currency,
+        method: event.method,
+        reference: `online-${digest(transactionId).slice(0, 40)}`,
+        providerReference: transactionId,
+        paidAt: event.occurredAt,
+        schemaVersion: 1,
+      };
+      tx.create(paymentRef, payment);
+      payable.settle?.(tx, now, `CityPay ${event.transactionId}`);
+    }
+    tx.update(ref, {
+      status: applies ? "succeeded" : "review_required",
+      settledMethod: event.method,
+      failureCode: applies ? null : "paid_after_record_closed",
+      checkoutUrl: null,
+      updatedAt: now,
+    });
+    tx.create(eventRef, {
+      fingerprint,
+      checkoutId,
+      transactionId: event.transactionId,
+      status: "succeeded",
+      receivedAt: now,
+    });
+    if (lock.get("checkoutId") === checkoutId) tx.delete(lockRef);
   });
 }

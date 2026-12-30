@@ -27,6 +27,7 @@ import {
 import { appendAuditEventInTransaction } from "../audit/audit-writer.js";
 import { browserAdminCallableOptions } from "../auth/callable-options.js";
 import { requireActiveUserActor } from "../auth/office-actor.js";
+import { readOnlinePayment } from "../payments/payables.js";
 import { requireUserActor } from "../auth/user-authorization.js";
 import { createFamilyStore } from "../families/family-service.js";
 import { createGuardianProfileStore } from "../profiles/guardian-profile-service.js";
@@ -108,6 +109,10 @@ export type EnrolmentOfficeCallableServices = Readonly<{
       uid: string,
     ) => Promise<{ uid: string; email?: string; emailVerified: boolean; disabled: boolean }>;
   };
+  onlinePayment?: (
+    academyId: string,
+    enrolmentRequestId: string,
+  ) => Promise<EnrolmentRequestDetail["onlinePayment"]>;
   now?: () => string;
 }>;
 
@@ -416,7 +421,17 @@ export async function getEnrolmentRequestDetailHandler(
     } catch {
       // The detail remains reviewable. The verification action itself must re-check Auth.
     }
-    if (!detail.payment) return { ...detail, ...(applicantAccount ? { applicantAccount } : {}) };
+    if (!detail.payment) {
+      const onlinePayment = await services.onlinePayment?.(
+        actor.academyId,
+        detail.enrolmentRequestId,
+      );
+      return {
+        ...detail,
+        ...(applicantAccount ? { applicantAccount } : {}),
+        ...(onlinePayment ? { onlinePayment } : {}),
+      };
+    }
     const requestId = detail.enrolmentRequestId.replace(/^enrolment-/u, "");
     const paymentProofUrl = await services.storage?.createPdfDownloadUrl({
       objectKey: enrolmentProofKey(
@@ -573,6 +588,16 @@ function officeCallableServices(): EnrolmentOfficeCallableServices {
   return {
     storage: createPrivateStorageR2Client(),
     applicantAuth: { getUser: (uid) => auth.getUser(uid) },
+    onlinePayment: async (academyId, enrolmentRequestId) => {
+      const paid = await readOnlinePayment(firestore, academyId, enrolmentRequestId);
+      return paid
+        ? {
+            amountMinor: paid.amountMinor,
+            paidAt: paid.paidAt,
+            providerReference: paid.providerReference,
+          }
+        : undefined;
+    },
     reader: createCanonicalMemberDirectoryReadService({
       store: adapters.reader,
       identitySecretMaterial: identityKeySecret.value(),

@@ -63,8 +63,7 @@ export const billingDetailsSchema = z.strictObject({
   countryCode: z.string().regex(/^[A-Z]{2}$/u),
 });
 export type BillingDetails = z.infer<typeof billingDetailsSchema>;
-// Wallets reuse the payer's saved contact. Missing legacy fields remain empty until
-// the provider supplies them; card submissions still require the complete input above.
+// Checkouts reuse the payer's saved contact; what the academy does not hold stays empty.
 export const savedBillingDetailsSchema = z.strictObject({
   name: text(120).or(z.literal("")),
   email: z.email().max(254).or(z.literal("")),
@@ -74,18 +73,13 @@ export const savedBillingDetailsSchema = z.strictObject({
   postalCode: text(20).or(z.literal("")),
   countryCode: billingDetailsSchema.shape.countryCode.or(z.literal("")),
 });
-export const prepareCheckoutSchema = z
-  .strictObject({
-    invoiceId: id,
-    method: z.enum(recordedCheckoutMethods),
-    billing: billingDetailsSchema.optional(),
-    requestId: z.uuid(),
-  })
-  .refine(
-    (input) =>
-      input.billing !== undefined || ["wallet", "apple_pay", "google_pay"].includes(input.method),
-    { path: ["billing"], message: "Card payments require billing details." },
-  );
+// The provider's hosted page collects the card and its billing address.
+export const prepareCheckoutSchema = z.strictObject({
+  invoiceId: id,
+  method: z.enum(recordedCheckoutMethods),
+  billing: billingDetailsSchema.optional(),
+  requestId: z.uuid(),
+});
 export type PrepareCheckoutInput = z.infer<typeof prepareCheckoutSchema>;
 export const checkoutRecordSchema = z.strictObject({
   checkoutId: id,

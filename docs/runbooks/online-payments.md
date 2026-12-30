@@ -5,12 +5,12 @@ sandbox described below. Invoice email delivery remains disabled.
 
 ## Delivered surfaces
 
-- Account → Invoices & payments → Pay invoice offers bank transfer and the methods advertised by
-  the configured provider. Before opening hosted checkout, the card flow collects billing name,
-  email and postal address. CityPay collects card number, expiry and security code on its own page.
-- Registration, membership applications, PAYG booking, courses and shop expose the same choices;
-  their shared fields and Pay action are active, and the final action reports provider connection
-  pending until their SDK lifecycle is connected. Existing bank-transfer and reception workflows remain.
+- Card, Apple Pay and Google Pay all leave for CityPay's hosted page. No card field exists on this
+  site. CityPay shows the wallets only when it has enabled them for the merchant and the device
+  supports them.
+- Account → Invoices & payments → Pay invoice, registration (`/enrol`), membership applications,
+  PAYG booking, courses and shop orders open that page. Bank transfer stays in all of them, and
+  reception payment where it already existed. See "Payments before an invoice exists".
 - Admin/owner → Finance → Payments: confirmed methods and provider references; separately,
   Online payment activity shows the latest 50 attempts. Settings reports provider availability.
 - Existing income totals, balances, reports and member payment history accept the online methods.
@@ -27,14 +27,14 @@ from a browser-supplied academy/family/amount. Payloads reject unexpected proper
 
 Records under `academies/{academyId}`:
 
-| Collection              | Purpose                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Collection              | Purpose                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `onlineCheckouts`       | Billing contact/address, chosen method, confirmed method, GBP amount, provider/session references and token, timestamps and status |
-| `paymentInvoiceLocks`   | One active hosted checkout per invoice; uncertain outcomes retain the lock                                               |
-| `paymentRateLimits`     | At most 20 newly prepared attempts per actor per UTC day                                                                 |
-| `paymentProviderEvents` | Fingerprint and minimal outcome for verified webhook deduplication                                                       |
-| `payments`              | Confirmed money, using the existing invoice ledger and provider-confirmed method                                         |
-| `invoiceEmailOutbox`    | One branded invoice/receipt per recorded payment; delivery disabled                                                      |
+| `paymentInvoiceLocks`   | One active hosted checkout per invoice; uncertain outcomes retain the lock                                                         |
+| `paymentRateLimits`     | At most 20 newly prepared attempts per actor per UTC day                                                                           |
+| `paymentProviderEvents` | Fingerprint and minimal outcome for verified webhook deduplication                                                                 |
+| `payments`              | Confirmed money, using the existing invoice ledger and provider-confirmed method                                                   |
+| `invoiceEmailOutbox`    | One branded invoice/receipt per recorded payment; delivery disabled                                                                |
 
 These collections inherit the existing deny-all Firestore client fallback; only server functions
 read/write them. No rule relaxation is required. Never persist PAN, expiry, CVV, wallet payloads,
@@ -74,6 +74,25 @@ after writing money, another delivery reuses the same payment and completes the 
 event can bind a missing session ID after an interrupted creation response. A stale failure cannot
 undo success. An invoice changed/paid manually during checkout requires office reconciliation;
 do not retry charges to repair it. No automatic bookings are introduced.
+
+## Payments before an invoice exists
+
+`payables.ts` lets a checkout's `invoiceId` hold the id of a saved record: `enrolment-…`,
+`intro-application-…`/`plan-application-…`, `course-place-<enrolmentId>` or a shop order. The record
+is saved first, then the payer leaves for CityPay, so a payment always has a record to land on. The
+server reads the owner and the amount from that record. A PAYG class is booked as `at_venue` and its
+own invoice is paid.
+
+- Confirmed money is written once to `onlinePayments/{payableId}` (functions only). No existing
+  record gains a field, so functions still on older code keep reading them.
+- A paid course place moves to `review` and a paid shop order to `paid`. A registration or a
+  membership request waits for the office; approval writes the money to the ledger with the method
+  CityPay confirmed. Approval refuses a pay-online request with no confirmed payment.
+- A request cannot be withdrawn or denied while its payment is open or paid. Refund it in CityPay
+  first.
+- Money that arrives for a record already closed is kept and the attempt is marked
+  `review_required` (`paid_after_record_closed`). The office refunds it or settles it by hand.
+- Starting a course payment keeps the place for 40 more minutes.
 
 ## CityPay sandbox
 
@@ -146,12 +165,8 @@ provider-specific work:
 2. Verify the pilot transaction against the merchant report, BPT ledger and bank settlement.
    Agree how office staff handle provider refunds, chargebacks and ambiguous attempts. Inspect
    uncertain sessions in CityPay before releasing any lock.
-3. For payments _before an invoice exists_ (registration/membership approval, PAYG booking,
-   course reservation, shop), add the provider's source-specific authorisation/capture lifecycle
-   to the existing approval/identity/stock/capacity transactions. Those flows currently remain
-   transfer-only for completion; this implementation does not charge a made-up invoice or grant
-   places merely because a payment method was selected. Their active Pay action is the final
-   provider integration boundary. Invoice-backed charges share the delivered settlement path.
+3. Ask CityPay to enable Apple Pay and Google Pay for the Paylink profile. Until then the hosted
+   page shows card only; nothing changes on this site.
 
 Finish the Paylink test pack and evidence bundle before opening live payments to members. Keep
 refund handling and wallet acceptance within the methods confirmed with CityPay.
@@ -185,6 +200,9 @@ financial readers also need the expanded methods before connecting any provider:
 `listRecentPayments`, `getOperationalReport`, `listMemberSubscriptionBilling`, and the finance
 mutation exports that share the ledger parsers. Use the repository's deployment dependency
 inventory to determine the complete affected set; do not deploy unrelated functions blindly.
+
+`apps/functions/.env` does not hold the `CITYPAY_LIVE_*` values. Redeploying a payment function
+without them closes the live gateway: copy the values from the deployed function first.
 
 Rollback disables the provider factory/capabilities and new checkout creation, preserves money,
 events/outbox/history and uncertain locks for reconciliation, and keeps manual transfers available.

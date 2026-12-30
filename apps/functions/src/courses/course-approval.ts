@@ -1,9 +1,10 @@
 import { getAuth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
-import { courseLabel, courseMutationSchema, awaitsCourseApproval, isCourseAgeEligible, isCourseFree, type ApprovalInput, type Course, type CourseEnrolment, type CourseMutation, type CourseProof } from "@bpt-jersey/domain/courses";
+import { courseLabel, courseMutationSchema, awaitsCourseApproval, isCourseAgeEligible, type ApprovalInput, type Course, type CourseEnrolment, type CourseMutation, type CourseProof } from "@bpt-jersey/domain/courses";
 import { ensureApprovedCourseStudent, resolveCourseParticipantInTransaction, type CourseIdentityDependencies } from "./course-participants.js";
 import { advanceCourseCapacity, courseLocalDate, nextCourseSession, writeCourseSeats } from "./course-capacity.js";
+import { readOnlinePayment } from "../payments/payables.js";
 import { prepareCourseMoney } from "./course-finance.js";
 import { assertCourseActorLive, appendCourseNotice, assertCourseOffice, assertCourseRevision, courseCollection, courseData, courseFailure, courseHash, courseOperation, newCourseJob, operationResult, saveOperation, type CourseActor } from "./course-store.js";
 
@@ -54,7 +55,9 @@ export async function approveCourseEnrolment(db: Firestore, actor: CourseActor, 
     const incidents = await tx.get(courseCollection(db, actor.academyId, "coursePaymentIncidents").where("enrolmentId", "==", enrolment.enrolmentId).where("state", "==", "open").limit(31));
     if (incidents.size > 30) courseFailure("conflict", "Resolve older payment incidents before approval.");
     // A free place has no money to record.
-    const writeMoney = !proof ? () => {} : await prepareCourseMoney(db, tx, actor, enrolment, course, identity.studentId, now);
+    const online = proof || enrolment.priceMinor === 0 ? null : await readOnlinePayment(db, actor.academyId, `course-place-${enrolment.enrolmentId}`, tx);
+    if (enrolment.priceMinor > 0 && !proof && online?.amountMinor !== enrolment.priceMinor) courseFailure("conflict", "The online payment for this place is not confirmed.");
+    const writeMoney = !proof && !online ? () => {} : await prepareCourseMoney(db, tx, actor, enrolment, course, identity.studentId, now, online ?? undefined);
     const approved: CourseEnrolment = {...enrolment, status: "approved", studentId: identity.studentId, seatCommitted: true, expiresAt: null, approvedAt: now, accessFrom: now, receivedMinor: enrolment.priceMinor, revision: enrolment.revision + 1, updatedAt: now, decisionReason: null};
     writeMoney(); tx.set(ref, approved);
     for (const lockRef of lockRefs) tx.set(lockRef, {enrolmentId: enrolment.enrolmentId, participantKey: enrolment.participantKey});
@@ -62,7 +65,7 @@ export async function approveCourseEnrolment(db: Firestore, actor: CourseActor, 
     for (const incident of incidents.docs) if (incident.data().proofId === enrolment.proofId) tx.update(incident.ref, {state: "resolved", resolution: "Payment confirmed and course place approved.", resolvedAt: now});
     const job = newCourseJob(course, "project_enrolment", enrolment.enrolmentId, approved.revision);
     tx.set(courseCollection(db, actor.academyId, "courseJobs").doc(job.jobId), job);
-    appendCourseNotice(tx, db, actor.academyId, {eventId: `approved:${enrolment.enrolmentId}`, recipientUid: enrolment.applicantUid, courseId: course.courseId, enrolmentId: enrolment.enrolmentId, kind: "approved", title: "You're enrolled", message: `${proof ? "Your payment is approved." : "Your place is confirmed, with nothing to pay."} All remaining course sessions are included in your calendar.`, href: "/account/courses", createdAt: now});
+    appendCourseNotice(tx, db, actor.academyId, {eventId: `approved:${enrolment.enrolmentId}`, recipientUid: enrolment.applicantUid, courseId: course.courseId, enrolmentId: enrolment.enrolmentId, kind: "approved", title: "You're enrolled", message: `${proof || online ? "Your payment is approved." : "Your place is confirmed, with nothing to pay."} All remaining course sessions are included in your calendar.`, href: "/account/courses", createdAt: now});
     saveOperation(tx, db, actor, "approve", input.requestId, input, approved);
     return approved;
   });
@@ -81,7 +84,7 @@ async function decideEnrolment(db: Firestore, actor: CourseActor, value: Decisio
     if (input.action === "request-withdrawal" && enrolment.applicantUid !== actor.uid) courseFailure("forbidden", "This enrolment is not available.");
     const required = input.action === "request-withdrawal" ? "approved" : input.action.includes("withdrawal") ? "withdrawal_requested" : "review";
     if (enrolment.status !== required) courseFailure("conflict", "This enrolment is no longer awaiting that decision.");
-    if (input.action === "correction" && isCourseFree(enrolment)) courseFailure("conflict", "A free place has no payment details to correct.");
+    if (input.action === "correction" && !enrolment.proofId) courseFailure("conflict", "This place has no transfer details to correct.");
     const course = courseData<Course>(await tx.get(courseCollection(db, actor.academyId, "courses").doc(enrolment.courseId)));
     const now = new Date().toISOString();
     const status = input.action === "request-withdrawal" ? "withdrawal_requested" : input.action === "confirm-withdrawal" ? "cancelled" : input.action === "deny-withdrawal" ? "approved" : input.action === "reject" ? "rejected" : "correction";

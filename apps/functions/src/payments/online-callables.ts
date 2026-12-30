@@ -1,13 +1,15 @@
 import { getFirestore } from "firebase-admin/firestore";
-import { HttpsError, onRequest } from "firebase-functions/v2/https";
+import { HttpsError, onRequest, type CallableRequest } from "firebase-functions/v2/https";
 import type { CheckoutRecord } from "@bpt-jersey/domain/payments";
 import { onCallWithFreshAppCheck } from "../auth/app-check.js";
 import { browserAdminCallableOptions } from "../auth/callable-options.js";
 import { financeCallableServices } from "../finance/finance-callables.js";
 import { cityPayLiveSecrets, getOnlinePaymentProvider } from "./online-provider.js";
 import { CityPayVerificationUnavailable } from "./citypay-sandbox.js";
+import { payableKind } from "./payables.js";
 import {
   listOnlineCheckouts,
+  payerActor,
   paymentActor,
   prepareOnlineCheckout,
   recoverNotifiedPayment,
@@ -48,8 +50,14 @@ function publicCheckout(
   return checkout;
 }
 
+/** Payables are owned by the account itself; invoices keep the stricter member check. */
+function checkoutActor(request: CallableRequest<unknown>) {
+  const id = (request.data as { invoiceId?: unknown } | null)?.invoiceId;
+  return typeof id === "string" && payableKind(id) ? payerActor(request) : paymentActor(request);
+}
+
 export const getOnlinePaymentOptions = onCallWithFreshAppCheck(providerOptions, async (request) => {
-  const actor = await paymentActor(request);
+  const actor = await payerActor(request);
   if (request.data !== null)
     throw new HttpsError("invalid-argument", "Invalid payment options request.");
   const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
@@ -60,7 +68,7 @@ export const getOnlinePaymentOptions = onCallWithFreshAppCheck(providerOptions, 
   };
 });
 export const preparePaymentCheckout = onCallWithFreshAppCheck(providerOptions, async (request) => {
-  const actor = await paymentActor(request);
+  const actor = await checkoutActor(request);
   const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
   const checkout = await prepareOnlineCheckout(getFirestore(), actor, request.data, provider);
   return publicCheckout(
@@ -74,7 +82,7 @@ export const listPaymentCheckouts = onCallWithFreshAppCheck(options, async (requ
   return { items: history.items.map((item) => publicCheckout(item, false)) };
 });
 export const refreshPaymentCheckout = onCallWithFreshAppCheck(providerOptions, async (request) => {
-  const actor = await paymentActor(request);
+  const actor = await checkoutActor(request);
   const provider = getOnlinePaymentProvider(actor.academyId, actor.userId);
   const { checkout } = await refreshOnlineCheckout(
     getFirestore(),

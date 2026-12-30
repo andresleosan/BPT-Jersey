@@ -2,10 +2,11 @@ import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { z } from "zod";
 import { courseIdSchema, courseLabel, courseMutationSchema, type Course, type CourseEnrolment, type CourseMutation, type CoursePaymentIncident, type CourseRefund } from "@bpt-jersey/domain/courses";
 import { parseInvoiceRecord, parseManualPaymentRecord, type CourseInvoiceRecord, type CourseManualPaymentRecord, type CoursePayer } from "@bpt-jersey/domain/finance";
+import type { OnlinePayment } from "../payments/payables.js";
 import { ensureApprovedCourseStudent, type CourseIdentityDependencies } from "./course-participants.js";
 import { assertCourseActorLive, appendCourseNotice, assertCourseOffice, assertCourseRevision, courseCollection, courseData, courseFailure, courseOperation, operationResult, saveOperation, type CourseActor } from "./course-store.js";
 
-export async function prepareCourseMoney(db: Firestore, tx: Transaction, actor: CourseActor, enrolment: CourseEnrolment, course: Course, studentId: string, now: string): Promise<() => void> {
+export async function prepareCourseMoney(db: Firestore, tx: Transaction, actor: CourseActor, enrolment: CourseEnrolment, course: Course, studentId: string, now: string, online?: OnlinePayment): Promise<() => void> {
   const student = (await tx.get(courseCollection(db, actor.academyId, "students").doc(studentId))).data();
   if (!student || student.academyId !== actor.academyId) courseFailure("conflict", "Participant identity is unavailable.");
   const payer: CoursePayer = student.participantType === "minor" && student.familyId ? {kind: "family", familyId: String(student.familyId)} : {kind: "user", userId: enrolment.applicantUid};
@@ -22,7 +23,7 @@ export async function prepareCourseMoney(db: Firestore, tx: Transaction, actor: 
   if (enrolment.receivedMinor !== 0) courseFailure("conflict", "The recorded course balance requires office review.");
   const common = {academyId: actor.academyId, familyId, currency: "GBP" as const, schemaVersion: 2 as const, payer, createdAt: now, createdBy: actor.uid, updatedAt: now, updatedBy: actor.uid};
   const invoice: CourseInvoiceRecord = {...common, invoiceId: invoiceRef.id, membershipId: null, chargeKind: "course", sourceRef: `academies/${actor.academyId}/courseEnrolments/${enrolment.enrolmentId}`, status: "paid", totalMinor: enrolment.priceMinor, dueAt: now, paidAt: now, invoiceReference: invoiceRef.id, description: course.title.slice(0, 200)};
-  const payment: CourseManualPaymentRecord = {...common, paymentId: paymentRef.id, invoiceId: invoiceRef.id, status: "recorded", amountMinor: enrolment.priceMinor, method: "bank_transfer", manualReference: enrolment.reference, providerReference: null, occurredAt: now};
+  const payment: CourseManualPaymentRecord = {...common, paymentId: paymentRef.id, invoiceId: invoiceRef.id, status: "recorded", amountMinor: enrolment.priceMinor, method: online?.method ?? "bank_transfer", manualReference: online?.reference ?? enrolment.reference, providerReference: online?.providerReference ?? null, occurredAt: online?.paidAt ?? now};
   if (!parseInvoiceRecord(invoice).ok || !parseManualPaymentRecord(payment).ok) courseFailure("invalid", "The course payment details are incomplete.");
   return () => {tx.create(invoiceRef, invoice); tx.create(paymentRef, payment);};
 }

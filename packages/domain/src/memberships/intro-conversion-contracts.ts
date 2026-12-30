@@ -57,6 +57,8 @@ export const membershipApplicationSubmitSchema = z.strictObject({
   planId: z.enum(planIds),
   proofId: proofIdSchema.nullable(),
   bankReference: z.string().trim().min(2).max(120).nullable(),
+  /** The member pays online right after sending; approval waits for that payment. */
+  payOnline: z.literal(true).optional(),
 });
 export type MembershipApplicationSubmit = z.infer<typeof membershipApplicationSubmitSchema>;
 

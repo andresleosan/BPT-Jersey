@@ -75,7 +75,8 @@ const retrievedTransaction = z.object({
   identifier: checkoutReference,
   merchantid: merchantId,
   transno: positiveTransaction,
-  instrument: z.literal("Card"),
+  // Paylink reports wallet sales as cards; accept an explicit wallet name too.
+  instrument: z.string().regex(/^(?:Card|(?:Apple|Google) ?Pay)$/iu),
   bin_credit: z.boolean().optional(),
   bin_debit: z.boolean().optional(),
   // The gateway can report an approved sale before or after it is allocated or settled.
@@ -202,11 +203,13 @@ function createCityPayProvider(
           (authcode === undefined || row.authcode === authcode),
       );
     const [transaction] = matches;
-    if (
-      matches.length !== 1 ||
-      !transaction ||
-      (transaction.bin_debit === true) === (transaction.bin_credit === true)
-    )
+    if (matches.length !== 1 || !transaction) throw new CityPayVerificationUnavailable();
+    const wallet = /^apple/iu.test(transaction.instrument)
+      ? ("apple_pay" as const)
+      : /^google/iu.test(transaction.instrument)
+        ? ("google_pay" as const)
+        : null;
+    if (!wallet && (transaction.bin_debit === true) === (transaction.bin_credit === true))
       throw new CityPayVerificationUnavailable();
     const transactionId = `${config.merchantId}-${transno}`;
     return verifiedPaymentEventSchema.parse({
@@ -218,14 +221,15 @@ function createCityPayProvider(
       amountMinor: transaction.amount_value,
       currency: transaction.currency,
       status: "succeeded",
-      method: transaction.bin_debit ? "debit_card" : "credit_card",
+      method: wallet ?? (transaction.bin_debit ? "debit_card" : "credit_card"),
       occurredAt: new Date(transaction.datetime).toISOString(),
     });
   }
 
   return {
     name,
-    methods: ["debit_card", "credit_card"],
+    // The hosted page offers the wallets CityPay has enabled for this merchant.
+    methods: ["debit_card", "credit_card", "apple_pay", "google_pay"],
     checkoutOrigins: [hostedOrigin],
     safeCheckoutRetry: false,
     acceptsNewCheckouts,

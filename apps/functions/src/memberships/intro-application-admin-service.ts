@@ -15,6 +15,7 @@ import type { UserActorContext } from "@bpt-jersey/domain";
 import type { R2Client } from "../storage/r2-client.js";
 import { introProofKey } from "./intro-payment-proof.js";
 import { saveManualSubscriptionInTransaction } from "./manual-subscription-service.js";
+import { onlinePaymentRef, readOnlinePayment } from "../payments/payables.js";
 import { readTrialAccess } from "./trial-access-service.js";
 
 function office(actor: UserActorContext) {
@@ -44,12 +45,22 @@ export async function listIntroApplications(db: Firestore, actor: UserActorConte
     .where("status", "==", "pending_review")
     .limit(100)
     .get();
-  return page.docs
+  const applications = page.docs
     .map((doc) => membershipApplicationSchema.safeParse(doc.data()))
     .filter((value) => value.success)
     .map((value) => value.data)
     .filter((value) => value.academyId === actor.academyId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const online = applications.filter(
+    (item) => item.billingPeriod !== "per-session" && item.proofId === null,
+  );
+  const paid = online.length
+    ? await db.getAll(
+        ...online.map((item) => onlinePaymentRef(db, actor.academyId, item.applicationId)),
+      )
+    : [];
+  const paidOnline = paid.filter((doc) => doc.exists).map((doc) => doc.id);
+  return { applications, ...(paidOnline.length > 0 ? { paidOnline } : {}) };
 }
 export async function getIntroProofUrl(
   db: Firestore,
@@ -221,20 +232,26 @@ export async function reviewIntroApplication(
         : input.occurredAt;
     const endsAt = current.data.billingPeriod === "monthly" ? addSubscriptionMonth(startsAt) : null;
     const { bankReference, proofId, billingPeriod } = current.data;
-    if (billingPeriod !== "per-session" && (!bankReference || !proofId)) {
+    const online =
+      billingPeriod === "per-session" || proofId
+        ? null
+        : await readOnlinePayment(db, actor.academyId, current.data.applicationId, tx);
+    if (billingPeriod !== "per-session" && !online && (!bankReference || !proofId)) {
       throw new HttpsError("failed-precondition", "Payment evidence is missing.", {
         reason: "missing_proof",
       });
     }
+    if (online && online.amountMinor !== current.data.priceMinor)
+      throw new HttpsError("failed-precondition", "The online payment does not match this plan");
     const settlement =
       billingPeriod === "per-session"
         ? { kind: "pay-as-you-go" as const }
         : {
             kind: "paid" as const,
             amountMinor: current.data.priceMinor,
-            method: "bank_transfer" as const,
-            reference: settlementReference(bankReference!),
-            occurredAt: input.occurredAt,
+            method: online ? ("other" as const) : ("bank_transfer" as const),
+            reference: online ? online.reference : settlementReference(bankReference!),
+            occurredAt: online ? online.paidAt : input.occurredAt,
           };
     const subscription = await saveManualSubscriptionInTransaction(
       db,
@@ -254,6 +271,7 @@ export async function reviewIntroApplication(
       proofId && settlement.kind === "paid"
         ? { proofId, confirmSeparateTransfer: input.confirmSeparateTransfer === true }
         : undefined,
+      online ?? undefined,
     );
 
     tx.update(ref, {

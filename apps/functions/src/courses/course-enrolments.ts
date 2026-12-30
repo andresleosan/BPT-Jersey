@@ -95,6 +95,7 @@ export async function cancelUnapprovedCourseEnrolment(db: Firestore, actor: Cour
     if (enrolment.applicantUid !== actor.uid) courseFailure("forbidden", "This enrolment is not available to your account.");
     assertCourseRevision(enrolment.revision, input.expectedRevision);
     if (!["held", "offered", "correction", "waitlisted", ...(isCourseFree(enrolment) ? ["review"] : [])].includes(enrolment.status) || enrolment.receivedMinor > 0) courseFailure("conflict", "Contact the office about withdrawing from this enrolment.");
+    if ((await tx.get(courseCollection(db, actor.academyId, "paymentInvoiceLocks").doc(`course-place-${enrolment.enrolmentId}`))).exists) courseFailure("conflict", "An online payment is still open for this place. Finish it, or wait 30 minutes and check its status.");
     const course = courseData<Course>(await tx.get(courseCollection(db, actor.academyId, "courses").doc(enrolment.courseId)));
     const now = new Date().toISOString();
     const next: CourseEnrolment = {...enrolment, status: "cancelled", seatCommitted: false, expiresAt: null, revision: enrolment.revision + 1, updatedAt: now};

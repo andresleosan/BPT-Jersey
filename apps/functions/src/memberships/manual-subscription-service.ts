@@ -26,6 +26,7 @@ import {
   membershipReminderStateSchema,
 } from "@bpt-jersey/domain/memberships/payment-reminders";
 import { appendAuditEventInTransaction } from "../audit/audit-writer.js";
+import type { OnlineSettlement } from "../payments/payables.js";
 import { expiryNotificationId } from "../notifications/notification-identifiers.js";
 
 function fail(message: string): never {
@@ -91,9 +92,10 @@ export async function saveManualSubscription(
   db: Firestore,
   actor: UserActorContext,
   raw: ManualSubscriptionInput,
+  online?: OnlineSettlement,
 ) {
   return db.runTransaction((transaction) =>
-    saveManualSubscriptionInTransaction(db, transaction, actor, raw),
+    saveManualSubscriptionInTransaction(db, transaction, actor, raw, undefined, online),
   );
 }
 
@@ -104,6 +106,8 @@ export async function saveManualSubscriptionInTransaction(
   actor: UserActorContext,
   raw: ManualSubscriptionInput,
   application?: { proofId: string; confirmSeparateTransfer: boolean },
+  /** Already confirmed by the payment provider; read by the server, never sent by a client. */
+  online?: OnlineSettlement,
 ) {
   if (actor.role !== "owner" && actor.role !== "administrator")
     throw new HttpsError("permission-denied", "Office access is required.");
@@ -388,7 +392,7 @@ export async function saveManualSubscriptionInTransaction(
             }
           : {}),
         ...(action === "payment.recorded" && settlement.kind === "paid"
-          ? { method: settlement.method }
+          ? { method: online?.method ?? settlement.method }
           : {}),
       } as AuditEventDraft);
     if (settlement.kind === "paid" || settlement.kind === "unpaid") {
@@ -435,9 +439,9 @@ export async function saveManualSubscriptionInTransaction(
           status: "recorded",
           amountMinor: settlement.amountMinor,
           currency: "GBP",
-          method: settlement.method,
+          method: online?.method ?? settlement.method,
           manualReference: settlement.reference,
-          providerReference: null,
+          providerReference: online?.providerReference ?? null,
           occurredAt: settlement.occurredAt,
           schemaVersion: 1,
           createdAt: now,

@@ -111,14 +111,16 @@ export async function submitIntroMembershipApplication(
   // below, so a plan whose billing period changes between these two reads is still caught there.
   const prePlan = parsePlanRecord((await db.doc(`${base}/plans/${input.planId}`).get()).data());
   if (!(prePlan.ok && prePlan.value.billingPeriod === "per-session")) {
-    if (input.proofId === null || input.bankReference === null)
-      throw new HttpsError("failed-precondition", "Payment evidence is required");
-    await assertIntroProof(storage, {
-      academyId: actor.academyId,
-      userId: actor.userId,
-      requestId: input.requestId,
-      proofId: input.proofId,
-    });
+    if (!input.payOnline) {
+      if (input.proofId === null || input.bankReference === null)
+        throw new HttpsError("failed-precondition", "Payment evidence is required");
+      await assertIntroProof(storage, {
+        academyId: actor.academyId,
+        userId: actor.userId,
+        requestId: input.requestId,
+        proofId: input.proofId,
+      });
+    }
   }
   return db.runTransaction(async (tx) => {
     const access = await createMemberAccessService(
@@ -217,7 +219,7 @@ export async function submitIntroMembershipApplication(
     )
       throw new HttpsError("failed-precondition", "Plan is unavailable");
     if (plan.value.billingPeriod === "per-session") {
-      if (input.proofId !== null || input.bankReference !== null)
+      if (input.payOnline || input.proofId !== null || input.bankReference !== null)
         throw new HttpsError(
           "failed-precondition",
           "Pay as you go applications do not need payment evidence",
@@ -235,9 +237,16 @@ export async function submitIntroMembershipApplication(
     } else {
       // Evidence itself was already verified in R2 before this transaction opened (see above);
       // this authoritative re-check only guards against the plan's billing period having changed.
-      if (input.proofId === null || input.bankReference === null)
+      if (
+        input.payOnline
+          ? input.proofId !== null || input.bankReference !== null
+          : input.proofId === null || input.bankReference === null
+      )
         throw new HttpsError("failed-precondition", "Payment evidence is required");
-      if (!instructions.ok || instructions.value.academyId !== actor.academyId)
+      if (
+        !input.payOnline &&
+        (!instructions.ok || instructions.value.academyId !== actor.academyId)
+      )
         throw new HttpsError("failed-precondition", "Payment instructions are unavailable");
     }
     const application = membershipApplicationSchema.parse({

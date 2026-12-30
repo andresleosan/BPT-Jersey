@@ -287,6 +287,8 @@ export const enrolmentRequestSubmissionSchema = z
     planSelections: enrolmentPlanSelectionsSchema,
     levelDeclarations: enrolmentLevelDeclarationsSchema.optional(),
     payment: enrolmentPaymentSchema.optional(),
+    /** The applicant pays online right after sending; approval waits for that payment. */
+    payOnline: z.literal(true).optional(),
     /**
      * Sent from My plan by an account that already holds members (spec D1/D5). The server
      * re-derives it from Firestore before storing it; the client's word only asks.
@@ -442,6 +444,8 @@ export type EnrolmentRequestDetail = Readonly<{
   levelDeclarations?: EnrolmentLevelDeclarations;
   payment?: EnrolmentPayment;
   paymentProofUrl?: string;
+  /** Confirmed by the payment provider, never typed by the applicant. */
+  onlinePayment?: Readonly<{ amountMinor: number; paidAt: string; providerReference: string }>;
   approvalSetup?: EnrolmentApprovalSetup;
   waiverAcceptance?: EnrolmentRequestRecord["waiverAcceptance"];
   submittedBy: string;
@@ -459,6 +463,8 @@ export type EnrolmentRequestClientView = Readonly<{
   status: EnrolmentRequestStatus;
   submittedAt: string;
   reviewNote?: string;
+  /** Prepaid plans sent without transfer evidence: to be paid online before approval. */
+  paymentDueMinor?: number;
 }>;
 
 function issues(error: z.ZodError): readonly ValidationIssue[] {
@@ -574,8 +580,14 @@ export function parseEnrolmentRequestSubmission(
   if (!isPlainData(value)) return err(issue([], "invalid_plain_data"));
   const parsed = enrolmentRequestSubmissionSchema.safeParse(value);
   if (!parsed.success) return err(issues(parsed.error));
-  const { planSelections, levelDeclarations, payment, existingMember: _existingMember, ...details } =
-    parsed.data;
+  const {
+    planSelections,
+    levelDeclarations,
+    payment,
+    payOnline,
+    existingMember: _existingMember,
+    ...details
+  } = parsed.data;
   const checkedDetails = parseEnrolmentRequestDetails(details, effectiveDate);
   if (!checkedDetails.ok) return checkedDetails;
   const { applicantIsStudent, applicant, minors } = details;
@@ -628,7 +640,10 @@ export function parseEnrolmentRequestSubmission(
     }
   }
   const total = enrolmentPaymentTotal(planSelections);
-  if (total > 0 && !payment) return err(issue(["payment"], "payment_proof_required"));
+  if (total > 0 && !payment && !payOnline)
+    return err(issue(["payment"], "payment_proof_required"));
+  if (payOnline && (payment || total === 0))
+    return err(issue(["payOnline"], "payment_not_required"));
   if (payment && (payment.amountMinor !== total || payment.paidOn > effectiveDate))
     return err(issue(["payment"], "payment_does_not_match_plans"));
   if (total === 0 && payment) return err(issue(["payment"], "payment_not_required"));
@@ -667,11 +682,14 @@ export function toEnrolmentRequestRow(record: EnrolmentRequestRecord): Enrolment
 export function toEnrolmentRequestClientView(
   record: EnrolmentRequestRecord,
 ): EnrolmentRequestClientView {
+  const dueMinor =
+    record.payment || !record.planSelections ? 0 : enrolmentPaymentTotal(record.planSelections);
   return Object.freeze({
     enrolmentRequestId: record.enrolmentRequestId,
     status: record.status,
     submittedAt: record.submittedAt,
     ...(record.reviewNote === undefined ? {} : { reviewNote: record.reviewNote }),
+    ...(dueMinor > 0 ? { paymentDueMinor: dueMinor } : {}),
   });
 }
 
