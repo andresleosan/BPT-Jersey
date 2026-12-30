@@ -5,9 +5,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { PLAN_CATALOG, type ParticipantType, type PlanId } from "@bpt-jersey/domain/memberships";
 import type { MembershipApplication } from "@bpt-jersey/domain/memberships/intro-conversion";
-import type { CheckoutMethod } from "@bpt-jersey/domain/payments";
+import type { CheckoutMethod, OnlineCheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PaymentMethodPicker } from "../../../components/payments/payment-method-picker";
-import { OnlinePaymentFields } from "../../../components/payments/online-payment-fields";
+import {
+  OnlinePayButton,
+  OnlinePaymentStatus,
+  paymentReturnId,
+} from "../../../components/payments/online-payment";
+import { startOnlinePayment } from "../../../lib/payment-client";
 
 import { ClientAuthGate, ClientAuthProvider, useClientSession } from "../../../lib/client-auth";
 import { loadAccountPeople } from "../../../lib/account-people";
@@ -107,7 +112,10 @@ function MembershipContent() {
       setSelectedStudentId((current) =>
         next.subjects.some((subject) => subject.studentId === current)
           ? current
-          : (next.subjects[0]?.studentId ?? ""),
+          : (context.applications.find((item) => item.applicationId === paymentReturnId())
+              ?.studentId ??
+            next.subjects[0]?.studentId ??
+            ""),
       );
       setState("ready");
     } catch {
@@ -180,8 +188,13 @@ function MembershipContent() {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!perSession && paymentMethod !== "bank_transfer") return;
+    await send();
+  }
+
+  /** With `payOnline` the request is saved first, then the member goes to the payment page. */
+  async function send(payOnline?: OnlineCheckoutMethod): Promise<void> {
     if (!workspace || !subject || !selectedPlan || busy || pending) return;
-    if (!perSession && (!proof || reference.trim().length < 2)) {
+    if (!perSession && !payOnline && (!proof || reference.trim().length < 2)) {
       setNotice({
         kind: "error",
         text: "Add the transfer reference and a PNG or JPEG screenshot before sending.",
@@ -192,7 +205,8 @@ function MembershipContent() {
     setNotice(undefined);
     try {
       const requestId = crypto.randomUUID();
-      const proofId = perSession ? null : await uploadIntroMembershipProof(requestId, proof!);
+      const proofId =
+        perSession || payOnline ? null : await uploadIntroMembershipProof(requestId, proof!);
       const saved = await submitIntroMembershipApplication({
         requestId,
         conversionId: conversion?.conversionId ?? null,
@@ -202,8 +216,12 @@ function MembershipContent() {
           : selectedPlan.classSites[0]!,
         planId: selectedPlan.planId,
         proofId,
-        bankReference: perSession ? null : reference.trim(),
+        bankReference: perSession || payOnline ? null : reference.trim(),
+        ...(payOnline ? { payOnline: true as const } : {}),
       });
+      // If the payment page cannot open, the saved request below keeps its own Pay button.
+      if (payOnline)
+        await startOnlinePayment(saved.applicationId, payOnline).catch(() => undefined);
       setWorkspace({
         ...workspace,
         context: {
@@ -216,7 +234,9 @@ function MembershipContent() {
       setProof(undefined);
       setNotice({
         kind: "success",
-        text: "Sent. The academy will check it and your plan starts once they confirm.",
+        text: payOnline
+          ? "Your request is saved. Your plan starts once it is paid and the academy confirms it."
+          : "Sent. The academy will check it and your plan starts once they confirm.",
       });
     } catch (error) {
       setNotice({
@@ -240,8 +260,8 @@ function MembershipContent() {
       <p className="account-eyebrow">BPT Jersey / Membership</p>
       <h1 id="membership-title">Your plan</h1>
       <p className="client-destination-intro">
-        Choose a plan, change it or renew it. Pay by bank transfer and the academy confirms it, just
-        like registration.
+        Choose a plan, change it or renew it. Pay online or by bank transfer and the academy
+        confirms it, just like registration.
       </p>
 
       {state === "loading" ? (
@@ -325,6 +345,13 @@ function MembershipContent() {
                   {returned.decisionReason ? `: ${returned.decisionReason}` : "."}
                 </p>
               ) : null}
+              {pending && pending.billingPeriod !== "per-session" && !pending.proofId ? (
+                <OnlinePaymentStatus
+                  amountMinor={pending.priceMinor}
+                  key={pending.applicationId}
+                  recordId={pending.applicationId}
+                />
+              ) : null}
             </section>
 
             <section className="client-plan-list" aria-labelledby="available-plans-title">
@@ -389,8 +416,8 @@ function MembershipContent() {
                 </h2>
                 {perSession ? (
                   <p>
-                    No payment now. You pay for each class when you book it, online by bank transfer
-                    or at the academy.
+                    No payment now. You pay for each class when you book it, online, by bank
+                    transfer or at the academy.
                   </p>
                 ) : (
                   <>
@@ -400,11 +427,12 @@ function MembershipContent() {
                       disabled={busy}
                     />
                     {paymentMethod !== "bank_transfer" ? (
-                      <OnlinePaymentFields
+                      <OnlinePayButton
                         key={paymentMethod}
                         method={paymentMethod}
                         amountMinor={selectedPlan.priceMinor}
                         disabled={busy}
+                        onPay={() => send(paymentMethod)}
                       />
                     ) : (
                       <fieldset className="client-plan-transfer" disabled={busy}>

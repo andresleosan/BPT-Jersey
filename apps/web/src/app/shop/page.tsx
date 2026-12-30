@@ -22,6 +22,7 @@ import {
   type BasketLine,
 } from "../../lib/shop-basket";
 import { listMyShopOrders, listPublicShopCatalog, listShopCatalog } from "../../lib/shop-client";
+import { OnlinePaymentStatus, paymentReturnId } from "../../components/payments/online-payment";
 import { ProductCard } from "./product-card";
 import { ShopCheckout } from "./shop-checkout";
 import { pickupNames, ShopOrders } from "./shop-orders";
@@ -149,6 +150,11 @@ function ShopContent() {
     ].filter((key) => key === "all" || present.has(key));
   }, [state]);
 
+  const [returnId] = useState(paymentReturnId);
+  const returnedOrder =
+    state.status === "ready" && returnId
+      ? state.orders.find((order) => order.orderId === returnId)
+      : undefined;
   const back = backLink(signedIn ? session : undefined);
   const itemCount = lines.reduce((count, line) => count + line.quantity, 0);
 
@@ -189,7 +195,7 @@ function ShopContent() {
           <h1 id="shop-title">Club shop</h1>
           <p className="client-destination-intro">
             Official Brazilian Power Team gis, rashguards, shorts, backpacks and casual wear. Pay by
-            bank transfer or when you collect at Town or West.
+            card, bank transfer or when you collect at Town or West.
           </p>
         </div>
         <ol aria-label="How ordering works" className="shop-steps">
@@ -197,7 +203,7 @@ function ShopContent() {
             <strong>Choose your kit</strong> Pick the size and add it to your basket.
           </li>
           <li>
-            <strong>Pay your way</strong> Bank transfer now, or pay when you collect.
+            <strong>Pay your way</strong> Online or bank transfer now, or pay when you collect.
           </li>
           <li>
             <strong>Collect at the academy</strong> Town or West. This page tells you when it is
@@ -237,6 +243,12 @@ function ShopContent() {
       {state.status === "ready" ? (
         <>
           {signedIn ? <ShopReadyNotice orders={state.orders} /> : null}
+          {signedIn && returnedOrder ? (
+            <OnlinePaymentStatus
+              amountMinor={returnedOrder.totalMinor}
+              recordId={returnedOrder.orderId}
+            />
+          ) : null}
           {placed ? (
             <section
               aria-label="Order placed"
@@ -252,7 +264,7 @@ function ShopContent() {
                 from {pickupNames[placed.pickupLocationId]}.{" "}
                 {placed.paymentMethod === "bank_transfer"
                   ? "We will check your transfer. Check this page for its status; the academy may also contact you."
-                  : "Pay when you collect. Check this page for its status; the academy may also contact you."}
+                  : "Not paid yet: pay online from your order below, or when you collect. Check this page for its status; the academy may also contact you."}
               </p>
             </section>
           ) : null}

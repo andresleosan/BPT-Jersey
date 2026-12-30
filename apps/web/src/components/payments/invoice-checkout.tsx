@@ -13,12 +13,13 @@ import {
 } from "../../lib/billing-client";
 import {
   getPaymentOptions,
+  hostedCheckoutUrl,
   listPaymentActivity,
-  preparePayment,
   refreshPaymentCheckout,
+  startOnlinePayment,
 } from "../../lib/payment-client";
 import { PaymentMethodPicker } from "./payment-method-picker";
-import { OnlinePaymentFields, type OnlinePaymentSubmission } from "./online-payment-fields";
+import { OnlinePayButton } from "./online-payment";
 
 const money = (minor: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(minor / 100);
@@ -33,8 +34,6 @@ export const checkoutStatusLabels: Record<CheckoutRecord["status"], string> = {
   review_required: "Office review required",
 };
 
-const cityPayOrigin = "https://payments.citypay.com";
-const cityPayProviders = new Set(["citypay", "citypay-sandbox"]);
 const testingNotice =
   "For testing only. Do not use this button unless BPT has invited you to test.";
 const unresolvedCheckoutStatuses: ReadonlySet<CheckoutRecord["status"]> = new Set([
@@ -43,20 +42,6 @@ const unresolvedCheckoutStatuses: ReadonlySet<CheckoutRecord["status"]> = new Se
   "processing",
   "review_required",
 ]);
-
-function hostedCheckoutUrl(checkout: CheckoutRecord): string | null {
-  if (!checkout.checkoutUrl) return null;
-  try {
-    const destination = new URL(checkout.checkoutUrl);
-    if (destination.protocol !== "https:" || destination.username || destination.password)
-      return null;
-    if (cityPayProviders.has(checkout.provider) && destination.origin !== cityPayOrigin)
-      return null;
-    return destination.href;
-  } catch {
-    return null;
-  }
-}
 
 export function InvoiceCheckout({
   view,
@@ -77,14 +62,11 @@ export function InvoiceCheckout({
   const [paymentOptions, setPaymentOptions] = useState<
     Awaited<ReturnType<typeof getPaymentOptions>> | "error" | null
   >(null);
-  const [saved, setSaved] = useState<CheckoutRecord | null>(null);
   const [checked, setChecked] = useState<CheckoutRecord | null>();
   const [statusError, setStatusError] = useState("");
   const [isChecking, setIsChecking] = useState(false);
-  const [isPaying, setIsPaying] = useState(false);
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const checking = useRef(false);
-  const submission = useRef<{ fingerprint: string; requestId: string } | null>(null);
   const paymentNoticeId = useId();
   const availableOptions = paymentOptions === "error" ? null : paymentOptions;
   const availableOnlineMethods = availableOptions?.methods ?? [];
@@ -96,8 +78,7 @@ export function InvoiceCheckout({
     availableOnlineMethods.includes(option),
   );
   const waitingForStatus = checkOnReturn && checked === undefined;
-  const waitingForBalance =
-    checked?.status === "succeeded" && (isChecking || isPaying || statusError !== "");
+  const waitingForBalance = checked?.status === "succeeded" && (isChecking || statusError !== "");
   const showPaymentMethods =
     canPay &&
     !waitingForStatus &&
@@ -108,8 +89,7 @@ export function InvoiceCheckout({
     availableOptions &&
     checkoutMode !== "off" &&
     (checkoutMode === undefined || availableOnlineMethods.length > 0) &&
-    checked?.status === "requires_action" &&
-    cityPayProviders.has(checked.provider)
+    checked?.status === "requires_action"
       ? hostedCheckoutUrl(checked)
       : null;
 
@@ -145,8 +125,6 @@ export function InvoiceCheckout({
     try {
       const result = await refreshPaymentCheckout(invoiceId);
       setChecked(result);
-      setSaved(result);
-      if (result?.status === "failed" || result?.status === "cancelled") submission.current = null;
       if (result?.status === "succeeded") await refreshConfirmedLedger();
     } catch {
       setStatusError("We could not check your payment status. Please try again.");
@@ -162,41 +140,6 @@ export function InvoiceCheckout({
     void checkStatus();
   }, [checkOnReturn, checkStatus]);
 
-  async function pay(payment: OnlinePaymentSubmission): Promise<string> {
-    setIsPaying(true);
-    setStatusError("");
-    try {
-      const fingerprint = JSON.stringify({ ...payment, invoiceId });
-      if (submission.current?.fingerprint !== fingerprint)
-        submission.current = { fingerprint, requestId: crypto.randomUUID() };
-      const result = await preparePayment({
-        invoiceId,
-        ...payment,
-        requestId: submission.current.requestId,
-      });
-      setSaved(result);
-      if (checked !== undefined) setChecked(result);
-      if (["failed", "cancelled"].includes(result.status)) submission.current = null;
-      if (result.status === "requires_action" && result.checkoutUrl) {
-        const destination = hostedCheckoutUrl(result);
-        if (!destination) throw new Error("Payment destination is unavailable.");
-        window.location.assign(destination);
-        return "Opening secure payment...";
-      }
-      if (result.status === "unconfigured")
-        return "The payment provider is not connected yet. Your billing details and selected method have been saved, but no payment has been taken.";
-      if (result.status === "succeeded") {
-        setChecked(result);
-        await refreshConfirmedLedger();
-        return "";
-      }
-      if (result.status === "review_required")
-        return "Contact the academy before trying another payment. We need to check this attempt.";
-      return `${checkoutStatusLabels[result.status]}. Check your payment status before starting another payment.`;
-    } finally {
-      setIsPaying(false);
-    }
-  }
   return (
     <section
       className="bpt-checkout"
@@ -225,7 +168,7 @@ export function InvoiceCheckout({
           <button
             className="button button-secondary"
             type="button"
-            disabled={isChecking || isPaying}
+            disabled={isChecking}
             onClick={() => void checkStatus()}
           >
             Check payment status
@@ -256,7 +199,7 @@ export function InvoiceCheckout({
               value={method}
               onChange={setMethod}
               availableOnlineMethods={availableOnlineMethods}
-              disabled={isChecking || isPaying}
+              disabled={isChecking}
             />
             {paymentOptions === null ? (
               <p className="bpt-checkout-help" role="status">
@@ -333,16 +276,18 @@ export function InvoiceCheckout({
                 </div>
               </div>
             ) : (
-              <OnlinePaymentFields
-                key={method}
-                method={method}
-                amountMinor={view.balanceMinor}
-                onPay={pay}
-                disabled={isChecking}
-                hostedCard
-                walletMethods={walletMethods}
-                submitNotice={submitNotice}
-              />
+              <>
+                <OnlinePayButton
+                  key={method}
+                  method={method}
+                  amountMinor={view.balanceMinor}
+                  onPay={() => startOnlinePayment(invoiceId, method)}
+                  disabled={isChecking}
+                />
+                {submitNotice ? (
+                  <p className="bpt-checkout-help bpt-checkout-action-notice">{submitNotice}</p>
+                ) : null}
+              </>
             )}
           </div>
           <aside className="bpt-checkout-summary" aria-label="Payment summary">
@@ -360,7 +305,7 @@ export function InvoiceCheckout({
           </aside>
         </div>
       ) : null}
-      <PaymentActivity invoiceId={invoiceId} version={saved?.updatedAt} />
+      <PaymentActivity invoiceId={invoiceId} version={checked?.updatedAt} />
     </section>
   );
 }

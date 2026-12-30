@@ -4,7 +4,9 @@ import {
   shopPaymentMethodLabels,
   type ShopOrderProjection,
 } from "@bpt-jersey/domain/shop";
+import { OnlinePayButton } from "../../components/payments/online-payment";
 import { academyContent } from "../../content/academy";
+import { startOnlinePayment } from "../../lib/payment-client";
 
 const statusLabels = {
   requested: "Requested",
@@ -63,6 +65,19 @@ export function ShopOrders({ orders }: { orders: readonly ShopOrderProjection[] 
                   {formatShopPrice(order.totalMinor, order.currency)}
                 </strong>
               </p>
+              {order.paymentStatus === "unpaid" &&
+              order.paymentMethod === "at_collection" &&
+              order.totalMinor > 0 &&
+              ["requested", "confirmed", "ready"].includes(order.status) ? (
+                <details>
+                  <summary>Pay online now</summary>
+                  <OnlinePayButton
+                    amountMinor={order.totalMinor}
+                    method="wallet"
+                    onPay={() => startOnlinePayment(order.orderId, "card")}
+                  />
+                </details>
+              ) : null}
             </li>
           ))}
         </ol>

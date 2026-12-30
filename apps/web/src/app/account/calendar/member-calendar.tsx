@@ -22,6 +22,7 @@ import {
   type BookingRecord,
   type PaygBookingPayment,
 } from "@bpt-jersey/domain/schedule";
+import type { OnlineCheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PLAN_CATALOG, type PlanId } from "@bpt-jersey/domain/memberships";
 import type { TrialAccessView } from "@bpt-jersey/domain/memberships/trial-access";
 import {
@@ -49,6 +50,8 @@ import {
 } from "../../../lib/calendar/booking-messages";
 import { CalendarHeader, CalendarModeSwitch, DayStrip } from "./calendar-header";
 import { CancelDialog } from "./cancel-dialog";
+import { listFinancialAccount } from "../../../lib/billing-client";
+import { startOnlinePayment } from "../../../lib/payment-client";
 import { DayColumn } from "./day-column";
 import { PaygPaymentDialog } from "./payg-payment-dialog";
 import { ReadyForJiuJitsu } from "./ready-for-jiu-jitsu";
@@ -626,6 +629,44 @@ export function MemberCalendar({
     [participant, repository, applyBooking, restoreBooking, flashNote],
   );
 
+  /** The class invoice exists from the booking; until it is paid the class reads as unpaid. */
+  async function bookAndPayOnline(
+    entry: CalendarEntry,
+    method: OnlineCheckoutMethod,
+  ): Promise<void> {
+    if (!participant?.membershipId) throw new Error("This class could not be booked.");
+    const { membershipId, studentId } = participant;
+    const { sessionId } = entry.session;
+    try {
+      applyBooking(
+        await repository.book({
+          kind: "membership",
+          sessionId,
+          studentId,
+          membershipId,
+          paygPayment: { method: "at_venue" },
+        }),
+      );
+    } catch (error) {
+      throw new Error(bookingFailureMessage(error));
+    }
+    try {
+      const { invoices } = await listFinancialAccount();
+      const due = invoices.find(
+        ({ invoice, balanceMinor }) =>
+          balanceMinor > 0 &&
+          invoice.status !== "void" &&
+          invoice.membershipId === membershipId &&
+          invoice.sourceRef?.endsWith(`/sessions/${sessionId}`),
+      );
+      if (!due) throw new Error("Class invoice unavailable");
+      await startOnlinePayment(due.invoice.invoiceId, method);
+    } catch {
+      setPaying(undefined);
+      flashNote(sessionId, "Booked, but not paid. Pay it from Invoices & payments.");
+    }
+  }
+
   const handleConfirmCancel = useCallback(
     async (entry: CalendarEntry) => {
       if (!participant) return;
@@ -837,6 +878,7 @@ export function MemberCalendar({
             void handleBook(entry, payment);
           }}
           onClose={() => setPaying(undefined)}
+          onPayOnline={(method) => bookAndPayOnline(paying, method)}
           priceMinor={planPriceMinor(participant.planId)}
           session={paying.session}
           studentId={participant.studentId}

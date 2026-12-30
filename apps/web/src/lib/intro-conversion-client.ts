@@ -22,13 +22,13 @@ export async function uploadIntroMembershipProof(requestId: string, file: File):
   try { const response = await httpsCallable<unknown, unknown>(getFirebaseFunctions(), "uploadIntroMembershipProof")({ requestId, contentType: file.type, base64: btoa(binary) }); return z.strictObject({ proofId: z.string().regex(/^[a-f0-9]{64}$/u) }).parse(response.data).proofId; }
   catch { throw new Error("The payment screenshot could not be uploaded."); }
 }
-export async function submitIntroMembershipApplication(input: { requestId: string; conversionId: string | null; studentId: string; site: "Town" | "West"; planId: (typeof planIds)[number]; proofId: string | null; bankReference: string | null }) {
+export async function submitIntroMembershipApplication(input: { requestId: string; conversionId: string | null; studentId: string; site: "Town" | "West"; planId: (typeof planIds)[number]; proofId: string | null; bankReference: string | null; payOnline?: true }) {
   try { const response = await httpsCallable<typeof input, unknown>(getFirebaseFunctions(), "submitIntroMembershipApplication")(input); return membershipApplicationSchema.parse(response.data); }
   catch { throw new Error(safeError); }
 }
 
 export async function listIntroMembershipApplications() {
-  try { const response = await httpsCallable<null, unknown>(getFirebaseFunctions(), "listIntroMembershipApplications")(null); return z.strictObject({ applications: z.array(membershipApplicationSchema).max(100) }).parse(response.data).applications; }
+  try { const response = await httpsCallable<null, unknown>(getFirebaseFunctions(), "listIntroMembershipApplications")(null); return z.strictObject({ applications: z.array(membershipApplicationSchema).max(100), paidOnline: z.array(z.string()).optional() }).parse(response.data); }
   catch { throw new Error("Membership applications are unavailable."); }
 }
 export async function getIntroMembershipProofUrl(applicationId: string) {

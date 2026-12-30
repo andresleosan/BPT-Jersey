@@ -38,11 +38,11 @@ export function CourseProgrammeStatus({ status }: { status: Course["status"] }) 
 const nextSteps: Record<EnrolmentStatus, readonly [string, string]> = {
   held: [
     "Send your payment",
-    "Your place is reserved temporarily. Transfer the course fee, then send your reference and screenshot before the deadline.",
+    "Your place is reserved temporarily. Pay online, or transfer the course fee and send your reference and screenshot, before the deadline.",
   ],
   offered: [
     "Your place is ready",
-    "Send your payment evidence before the deadline to accept the place offered to you.",
+    "Pay online or send your transfer evidence before the deadline to accept the place offered to you.",
   ],
   correction: [
     "Update your payment evidence",
@@ -62,7 +62,7 @@ const nextSteps: Record<EnrolmentStatus, readonly [string, string]> = {
   ],
   waitlisted: [
     "Wait for a place",
-    "Do not pay yet. If a place becomes available, you will have 24 hours to send payment evidence.",
+    "Do not pay yet. If a place becomes available, you will have 24 hours to pay.",
   ],
   expired: [
     "Your reservation has expired",

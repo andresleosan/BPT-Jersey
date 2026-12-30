@@ -1,4 +1,5 @@
 "use client";
+import { paymentReturnId } from "../../../components/payments/online-payment";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -49,6 +50,9 @@ function MyCourses({ session }: { session: CourseSession }) {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("course");
     if (id && /^[0-9a-f-]{36}$/iu.test(id)) setCourseId(id);
+    // Back from the payment page: open the place that was being paid.
+    const paid = /^course-place-([0-9a-f-]{36})$/iu.exec(paymentReturnId() ?? "")?.[1];
+    if (paid) setSelected(paid);
     void load();
   }, [session.uid]);
   // A course chosen further down the page opens its panel at the top: bring it into view.

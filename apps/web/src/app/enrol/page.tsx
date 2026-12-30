@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { CheckoutMethod } from "@bpt-jersey/domain/payments";
+import type { CheckoutMethod, OnlineCheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PaymentMethodPicker } from "../../components/payments/payment-method-picker";
-import { OnlinePaymentFields } from "../../components/payments/online-payment-fields";
+import { OnlinePayButton, OnlinePaymentStatus } from "../../components/payments/online-payment";
+import { startOnlinePayment } from "../../lib/payment-client";
 
 import type {
   EnrolmentRequestClientView,
@@ -489,6 +490,12 @@ function StatusCard({
           <strong>The academy asked for a change:</strong> {request.reviewNote}
         </p>
       ) : null}
+      {request.paymentDueMinor && ["submitted", "returned"].includes(request.status) ? (
+        <OnlinePaymentStatus
+          amountMinor={request.paymentDueMinor}
+          recordId={request.enrolmentRequestId}
+        />
+      ) : null}
       <div className="hero-actions">
         {request.status === "submitted" || request.status === "returned" ? (
           <button
@@ -933,8 +940,15 @@ function EnrolContent() {
       return;
     }
     if (paymentTotal > 0 && paymentMethod !== "bank_transfer") return;
+    await send();
+  }
+
+  /** With `payOnline` the request is saved first, so nothing is lost on the way to CityPay. */
+  async function send(payOnline?: OnlineCheckoutMethod): Promise<void> {
+    if (submitting.current) return;
     if (
       paymentTotal > 0 &&
+      !payOnline &&
       ((!proof && !proofId) || !paidOn || paidOn > effectiveDate || !reference.trim())
     ) {
       fail("Add the transfer date, reference and a PNG or JPEG screenshot before sending.");
@@ -944,7 +958,7 @@ function EnrolContent() {
     setBusy(true);
     try {
       const uploaded =
-        paymentTotal > 0
+        paymentTotal > 0 && !payOnline
           ? (proofId ?? (await uploadEnrolmentPaymentProof(requestId, proof!)))
           : undefined;
       if (uploaded) setProofId(uploaded);
@@ -954,6 +968,7 @@ function EnrolContent() {
           ...(existing ? { existingMember: true } : {}),
           planSelections: selections,
           levelDeclarations,
+          ...(payOnline ? { payOnline: true } : {}),
           ...(uploaded
             ? {
                 payment: {
@@ -974,6 +989,9 @@ function EnrolContent() {
             : "Check your selected plans and payment details before sending.",
         );
       const saved = await submitEnrolmentRequest(parsed.value);
+      // A refusal to open the payment is not lost: the saved request shows its own Pay button.
+      if (payOnline)
+        await startOnlinePayment(saved.enrolmentRequestId, payOnline).catch(() => undefined);
       setRequests([saved, ...(requests ?? [])]);
     } catch (error) {
       fail(error instanceof Error ? error.message : "Unable to send your request.");
@@ -1419,12 +1437,19 @@ function EnrolContent() {
                     disabled={busy}
                   />
                   {paymentMethod !== "bank_transfer" ? (
-                    <OnlinePaymentFields
-                      key={paymentMethod}
-                      method={paymentMethod}
-                      amountMinor={paymentTotal}
-                      disabled={busy}
-                    />
+                    <>
+                      <p>
+                        Your request is saved first, then you pay. The academy reviews it once the
+                        payment is confirmed.
+                      </p>
+                      <OnlinePayButton
+                        key={paymentMethod}
+                        method={paymentMethod}
+                        amountMinor={paymentTotal}
+                        disabled={busy}
+                        onPay={() => send(paymentMethod)}
+                      />
+                    </>
                   ) : (
                     <fieldset disabled={busy} className="enrol-applicant">
                       <legend>Bank transfer evidence</legend>

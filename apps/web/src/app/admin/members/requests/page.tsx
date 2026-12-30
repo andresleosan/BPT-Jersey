@@ -18,6 +18,7 @@ import {
   type EnrolmentMinor,
   type EnrolmentPlanChoice,
   enrolmentNeedsPayment,
+  enrolmentPaymentTotal,
   enrolmentStudents,
   enrolmentTrialAllowance,
   trialPlanChoice,
@@ -31,6 +32,7 @@ import {
   returnEnrolmentRequest,
   type EnrolmentRequestOfficeDetail,
 } from "../../../../lib/enrolment-client";
+import { refreshPaymentCheckout } from "../../../../lib/payment-client";
 import { useAdminOrStaffSession } from "../../admin-gate";
 import { AdminSectionHeader, AdminStatusBadge } from "../../admin-ui";
 
@@ -196,6 +198,16 @@ function StudentFacts({
   );
 }
 
+/** The applicant chose to pay online and no money has been confirmed yet. */
+function awaitsOnlinePayment(detail: EnrolmentRequestOfficeDetail | undefined): boolean {
+  return (
+    !!detail?.planSelections &&
+    !detail.payment &&
+    !detail.onlinePayment &&
+    enrolmentPaymentTotal(detail.planSelections) > 0
+  );
+}
+
 function DetailPanel({
   detail,
   definitions,
@@ -311,6 +323,24 @@ function DetailPanel({
             <p role="alert">Payment screenshot unavailable. Reload the full request.</p>
           )}
         </section>
+      ) : detail.onlinePayment ? (
+        <section aria-label="Online payment">
+          <h4>Paid online</h4>
+          <p>
+            £{(detail.onlinePayment.amountMinor / 100).toFixed(2)} ·{" "}
+            {detail.onlinePayment.paidAt.slice(0, 10)} · Reference:{" "}
+            {detail.onlinePayment.providerReference}
+          </p>
+          <p>
+            Confirmed by CityPay. If you deny this request, refund the payment in CityPay first.
+          </p>
+        </section>
+      ) : detail.planSelections && enrolmentPaymentTotal(detail.planSelections) > 0 ? (
+        <p role="status">
+          <strong>Online payment not completed.</strong> The applicant chose to pay online. You can
+          approve the plan once CityPay confirms £
+          {(enrolmentPaymentTotal(detail.planSelections) / 100).toFixed(2)}.
+        </p>
       ) : (
         <p>
           No transfer screenshot supplied. Pay-as-you-go plans do not require payment at
@@ -513,6 +543,33 @@ function EnrolmentRequestQueueContent() {
     } finally {
       setBusyId(undefined);
     }
+  }
+
+  /** An attempt the applicant left open blocks a denial until CityPay says how it ended. */
+  async function checkOnlinePayment(request: EnrolmentRequestRow): Promise<void> {
+    setBusyId(request.enrolmentRequestId);
+    setNotice(undefined);
+    let result: Notice;
+    try {
+      const checkout = await refreshPaymentCheckout(request.enrolmentRequestId);
+      const status = checkout?.status;
+      result = {
+        tone: "success",
+        text:
+          status === "succeeded"
+            ? "CityPay confirmed this payment."
+            : status === "review_required"
+              ? "This payment needs checking in CityPay."
+              : !status || ["cancelled", "failed", "unconfigured"].includes(status)
+                ? "No online payment is open for this request."
+                : "The applicant can still finish this payment. The link closes after 30 minutes.",
+      };
+    } catch {
+      result = { tone: "error", text: "The payment could not be checked. Try again in a moment." };
+    }
+    if (!mounted.current) return;
+    await openDetail(request, true);
+    if (mounted.current) setNotice(result);
   }
 
   async function approve(request: EnrolmentRequestRow): Promise<void> {
@@ -923,6 +980,16 @@ function EnrolmentRequestQueueContent() {
                       >
                         Reload full request
                       </button>
+                      {awaitsOnlinePayment(details[request.enrolmentRequestId]) ? (
+                        <button
+                          className="staff-secondary-button"
+                          type="button"
+                          disabled={busyId !== undefined}
+                          onClick={() => void checkOnlinePayment(request)}
+                        >
+                          Check online payment
+                        </button>
+                      ) : null}
                       <fieldset className="enrolment-setup" disabled={busyId !== undefined}>
                         <legend>Subscription and initial level</legend>
                         {(setups[request.enrolmentRequestId] ?? []).map((student, index) => {

@@ -10,6 +10,7 @@ import { formatMoney } from "./billing-format";
 
 export function IntroApplicationsPanel({ reloadToken = 0 }: { reloadToken?: number }) {
   const [items, setItems] = useState<readonly MembershipApplication[]>([]);
+  const [paidOnline, setPaidOnline] = useState<readonly string[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [saved, setSaved] = useState<string>();
   const generation = useRef(0);
@@ -17,8 +18,9 @@ export function IntroApplicationsPanel({ reloadToken = 0 }: { reloadToken?: numb
     const id = ++generation.current;
     setState("loading");
     try {
-      const rows = await listIntroMembershipApplications();
+      const { applications: rows, paidOnline: paid = [] } = await listIntroMembershipApplications();
       if (id !== generation.current) return;
+      setPaidOnline(paid);
       setItems(rows.filter((item) => item.status === "pending_review"));
       setState("ready");
     } catch {
@@ -65,6 +67,7 @@ export function IntroApplicationsPanel({ reloadToken = 0 }: { reloadToken?: numb
             <ApplicationRow
               key={item.applicationId}
               item={item}
+              paidOnline={paidOnline.includes(item.applicationId)}
               onSaved={(message) => {
                 setSaved(message);
                 void load();
@@ -78,9 +81,12 @@ export function IntroApplicationsPanel({ reloadToken = 0 }: { reloadToken?: numb
 
 function ApplicationRow({
   item,
+  paidOnline,
   onSaved,
 }: {
   item: MembershipApplication;
+  /** CityPay confirmed the money for this request. */
+  paidOnline: boolean;
   onSaved: (message: string) => void;
 }) {
   const [reason, setReason] = useState("");
@@ -90,7 +96,8 @@ function ApplicationRow({
   const [evidenceError, setEvidenceError] = useState(false);
   const [separate, setSeparate] = useState<"none" | "check" | "confirmed">("none");
   const payAtClass = item.billingPeriod === "per-session";
-  const missing = !payAtClass && (!item.proofId || !item.bankReference);
+  const online = !payAtClass && !item.proofId && !item.bankReference;
+  const missing = !payAtClass && !paidOnline && (!item.proofId || !item.bankReference);
   const title = item.studentName ? item.studentName + " · " + item.planName : item.planName;
 
   async function evidence() {
@@ -166,10 +173,21 @@ function ApplicationRow({
         </span>
         <span>
           {item.site} · {formatMoney(item.priceMinor)} ·{" "}
-          {payAtClass ? "Pay as you go — no transfer" : item.bankReference}
+          {payAtClass
+            ? "Pay as you go — no transfer"
+            : paidOnline
+              ? "Paid online with CityPay"
+              : item.bankReference}
         </span>
         {missing ? (
-          <p role="alert">Payment evidence or reference missing. Request a correction.</p>
+          online ? (
+            <p role="status">Online payment not completed yet. Approve once CityPay confirms it.</p>
+          ) : (
+            <p role="alert">Payment evidence or reference missing. Request a correction.</p>
+          )
+        ) : null}
+        {paidOnline ? (
+          <p>If you reject this request, refund the payment in CityPay first.</p>
         ) : null}
         {evidenceError ? (
           <p role="alert">

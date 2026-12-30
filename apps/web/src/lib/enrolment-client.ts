@@ -23,7 +23,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function view(value: unknown, message: string): EnrolmentRequestClientView {
   if (!isRecord(value)) throw new Error(message);
-  const { enrolmentRequestId, status, submittedAt, reviewNote } = value;
+  const { enrolmentRequestId, status, submittedAt, reviewNote, paymentDueMinor } = value;
   if (
     typeof enrolmentRequestId !== "string" ||
     typeof status !== "string" ||
@@ -38,6 +38,7 @@ function view(value: unknown, message: string): EnrolmentRequestClientView {
     status: status as EnrolmentRequestStatus,
     submittedAt,
     ...(reviewNote === undefined ? {} : { reviewNote }),
+    ...(typeof paymentDueMinor === "number" && paymentDueMinor > 0 ? { paymentDueMinor } : {}),
   });
 }
 
@@ -96,8 +97,12 @@ export async function withdrawEnrolmentRequest(
       "withdrawEnrolmentRequest",
     );
     return view((await callable({ enrolmentRequestId })).data, withdrawError);
-  } catch {
-    throw new Error(withdrawError);
+  } catch (error) {
+    // "Already paid" and "payment still open" are sentences the applicant needs to read.
+    const { code, message } = (error ?? {}) as { code?: string; message?: string };
+    throw new Error(
+      code?.endsWith("failed-precondition") && message ? message : withdrawError,
+    );
   }
 }
 

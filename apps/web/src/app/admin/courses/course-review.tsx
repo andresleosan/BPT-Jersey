@@ -231,6 +231,15 @@ export function CourseReview({
         </div>
       </dl>
       {e.decisionReason && <p className="course-notice">{e.decisionReason}</p>}
+      {!e.proofId &&
+        e.receivedMinor === 0 &&
+        e.reference.startsWith("CityPay ") &&
+        ["rejected", "cancelled", "expired"].includes(e.status) && (
+          <p role="status" className="course-notice">
+            This place was paid online and closed without approval. Refund the payment in CityPay if
+            you have not done so.
+          </p>
+        )}
       {e.proofId && (
         <button
           className="course-button secondary"
@@ -264,7 +273,9 @@ export function CourseReview({
         <p>
           {e.priceMinor === 0
             ? "There is no payment to check. Approval adds the remaining course sessions."
-            : "Check the participant and payment evidence. Approval adds the remaining course sessions."}
+            : e.status === "review" && !e.proofId
+              ? "Paid online and confirmed by CityPay. Approval adds the remaining course sessions. If you reject it, refund the payment in CityPay first."
+              : "Check the participant and payment evidence. Approval adds the remaining course sessions."}
         </p>
         <label>
           Reason for correction, rejection, withdrawal or payment decision

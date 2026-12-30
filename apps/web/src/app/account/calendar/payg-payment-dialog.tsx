@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { CheckoutMethod } from "@bpt-jersey/domain/payments";
+import type { CheckoutMethod, OnlineCheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PaymentMethodPicker } from "../../../components/payments/payment-method-picker";
-import { OnlinePaymentFields } from "../../../components/payments/online-payment-fields";
+import { OnlinePayButton } from "../../../components/payments/online-payment";
+import { useClientSession } from "../../../lib/client-auth";
 
 import type { PaygBookingPayment, SessionRecord } from "@bpt-jersey/domain/schedule";
 
@@ -16,6 +17,8 @@ type PaygPaymentDialogProps = Readonly<{
   priceMinor: number;
   onClose: () => void;
   onChoose: (payment: PaygBookingPayment) => void;
+  /** Books the class, then leaves for the payment page of its invoice. */
+  onPayOnline: (method: OnlineCheckoutMethod) => Promise<void>;
 }>;
 
 const money = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -26,9 +29,8 @@ function formatPrice(priceMinor: number): string {
 }
 
 /**
- * A pay-as-you-go class is paid for at the moment it is booked. The member either transfers now
- * and attaches the screenshot, or says they will pay at the academy; the booking carries whichever
- * answer they give.
+ * A pay-as-you-go class is paid for at the moment it is booked. The member pays online, transfers
+ * now and attaches the screenshot, or says they will pay at the academy.
  */
 export function PaygPaymentDialog({
   session,
@@ -36,7 +38,10 @@ export function PaygPaymentDialog({
   priceMinor,
   onClose,
   onChoose,
+  onPayOnline,
 }: PaygPaymentDialogProps) {
+  // Invoices are paid by the adult on the account, never by a teen.
+  const teen = useClientSession().session?.role === "teenStudent";
   const ref = useRef<HTMLDialogElement>(null);
   const [method, setMethod] = useState<CheckoutMethod | "at_venue">("bank_transfer");
   const [reference, setReference] = useState(`BPT-${session.startAt.slice(0, 10)}`);
@@ -85,6 +90,7 @@ export function PaygPaymentDialog({
         onChange={setMethod}
         onChooseAtVenue={() => setMethod("at_venue")}
         disabled={busy}
+        {...(teen ? { availableOnlineMethods: [] } : {})}
       />
       {method === "bank_transfer" ? (
         <div className="payg-dialog-transfer">
@@ -110,12 +116,16 @@ export function PaygPaymentDialog({
       ) : method === "at_venue" ? (
         <p className="payg-dialog-note">Pay at reception before the class starts.</p>
       ) : (
-        <OnlinePaymentFields
-          key={method}
-          method={method}
-          amountMinor={priceMinor}
-          disabled={busy}
-        />
+        <>
+          <p className="payg-dialog-note">Your class is booked first, then you pay for it.</p>
+          <OnlinePayButton
+            key={method}
+            method={method}
+            amountMinor={priceMinor}
+            disabled={busy}
+            onPay={() => onPayOnline(method)}
+          />
+        </>
       )}
       {failed ? <p role="alert">The payment screenshot could not be uploaded.</p> : null}
       <div className="payg-dialog-actions">

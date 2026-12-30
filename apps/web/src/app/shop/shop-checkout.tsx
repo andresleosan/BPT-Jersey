@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { OnlineCheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PaymentMethodPicker } from "../../components/payments/payment-method-picker";
-import { OnlinePaymentFields } from "../../components/payments/online-payment-fields";
+import { OnlinePayButton } from "../../components/payments/online-payment";
+import { startOnlinePayment } from "../../lib/payment-client";
 
 import {
   formatShopPrice,
@@ -117,7 +118,7 @@ export function ShopCheckout({
       ? "Enter a name for the order to place it."
       : pickup === undefined
         ? "Choose a centre to place the order."
-        : method === undefined
+        : method === undefined && !onlineMethod
           ? "Choose how you will pay to place the order."
           : method === "bank_transfer" && file === undefined
             ? "Add the transfer screenshot to place the order."
@@ -126,18 +127,29 @@ export function ShopCheckout({
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!ready || submitting.current || pickup === undefined || method === undefined) return;
+    if (method === undefined) return;
+    await place(method);
+  }
+
+  /** Paying online places the order first; if the payment is not finished it stays unpaid. */
+  async function place(
+    paymentMethod: ShopPaymentMethod,
+    payOnline?: OnlineCheckoutMethod,
+  ): Promise<void> {
+    if (missing || lines.length === 0 || submitting.current || pickup === undefined) return;
     submitting.current = true;
     setBusy(true);
     setError(undefined);
     try {
       const proofId =
-        method === "bank_transfer" && file ? await uploadShopOrderProof(requestId, file) : null;
+        paymentMethod === "bank_transfer" && file
+          ? await uploadShopOrderProof(requestId, file)
+          : null;
       const placed = await placeShopOrder({
         requestId,
         lines: [...lines],
         pickupLocationId: pickup,
-        paymentMethod: method,
+        paymentMethod,
         proofId,
         contactName: contactName.trim(),
         contactPhone: optionalText(contactPhone),
@@ -145,6 +157,7 @@ export function ShopCheckout({
       });
       setRequestId(globalThis.crypto.randomUUID());
       setFile(undefined);
+      if (payOnline) await startOnlinePayment(placed.orderId, payOnline).catch(() => undefined);
       onPlaced(placed);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to place the order.");
@@ -309,11 +322,12 @@ export function ShopCheckout({
               }}
             />
             {onlineMethod ? (
-              <OnlinePaymentFields
+              <OnlinePayButton
                 key={onlineMethod}
                 method={onlineMethod}
                 amountMinor={total}
-                disabled={busy}
+                disabled={busy || missing !== undefined}
+                onPay={() => place("at_collection", onlineMethod)}
               />
             ) : null}
             <label className="shop-choice">
@@ -374,7 +388,7 @@ export function ShopCheckout({
               {error}
             </p>
           ) : null}
-          {missing && !onlineMethod ? (
+          {missing ? (
             <p aria-live="polite" className="shop-field-hint" id="shop-checkout-missing">
               {missing}
             </p>

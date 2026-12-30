@@ -39,6 +39,7 @@ function renderDialog(props: Partial<Parameters<typeof PaygPaymentDialog>[0]> = 
     <PaygPaymentDialog
       onChoose={onChoose}
       onClose={onClose}
+      onPayOnline={vi.fn()}
       priceMinor={1000}
       session={session}
       studentId="student-1"

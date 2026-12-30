@@ -2,7 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CheckoutMethod } from "@bpt-jersey/domain/payments";
 import { PaymentMethodPicker } from "../../../components/payments/payment-method-picker";
-import { OnlinePaymentFields } from "../../../components/payments/online-payment-fields";
+import {
+  OnlinePayButton,
+  OnlinePaymentStatus,
+  paymentReturnId,
+} from "../../../components/payments/online-payment";
+import { startOnlinePayment } from "../../../lib/payment-client";
 import type { CourseEnrolment, CoursePage, CourseRefund } from "@bpt-jersey/domain/courses";
 import { courseApi, courseError } from "../../../lib/courses/course-client";
 import {
@@ -37,6 +42,9 @@ export function CoursePaymentPanel({
   const action = useCourseAction();
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
+  const [checkPayment, setCheckPayment] = useState(
+    () => paymentReturnId() === `course-place-${enrolmentId}`,
+  );
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
@@ -158,6 +166,14 @@ export function CoursePaymentPanel({
     ["held", "offered", "correction", "expired", "rejected", "cancelled"].includes(e.status) &&
     e.receivedMinor === 0 &&
     e.priceMinor > 0;
+  // Only a place still held can be paid online; a late transfer goes to office review instead.
+  const payable =
+    accepts &&
+    e.seatCommitted &&
+    ["held", "offered", "correction"].includes(e.status) &&
+    e.expiresAt !== null &&
+    Date.parse(e.expiresAt) > now;
+  const paymentId = `course-place-${e.enrolmentId}`;
   return (
     <section className="course-panel course-payment-panel">
       <CourseEnrolmentSteps status={e.status} included={e.priceMinor === 0} />
@@ -199,19 +215,31 @@ export function CoursePaymentPanel({
             : `${Math.ceil((Date.parse(e.expiresAt) - now) / 60000)} minutes remaining`}
         </p>
       )}
-      {accepts ? (
+      {checkPayment && payable ? (
+        <OnlinePaymentStatus
+          amountMinor={e.priceMinor}
+          recordId={paymentId}
+          onPaid={() => {
+            setCheckPayment(false);
+            void refresh();
+            onChanged();
+          }}
+        />
+      ) : accepts ? (
         <PaymentMethodPicker
           value={paymentMethod}
           onChange={setPaymentMethod}
           disabled={action.busy}
+          {...(payable ? {} : { availableOnlineMethods: [] })}
         />
       ) : null}
-      {accepts && paymentMethod !== "bank_transfer" ? (
-        <OnlinePaymentFields
+      {payable && !checkPayment && paymentMethod !== "bank_transfer" ? (
+        <OnlinePayButton
           key={paymentMethod}
           method={paymentMethod}
           amountMinor={e.priceMinor}
           disabled={action.busy}
+          onPay={() => startOnlinePayment(paymentId, paymentMethod)}
         />
       ) : null}
       {bank && e.priceMinor > 0 && paymentMethod === "bank_transfer" && (

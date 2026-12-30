@@ -21,9 +21,6 @@
   grid-column: 1 / -1;
 }
 
-.bpt-online-payment-fields {
-  margin-top: 1.5rem;
-}
 .bpt-payment-choice {
   display: flex;
   align-items: center;
@@ -112,10 +109,6 @@ button.bpt-payment-choice {
   width: 3.5rem;
   height: 2.25rem;
 }
-.bpt-wallet-choice .bpt-payment-brand {
-  width: 6rem;
-  height: 3.75rem;
-}
 .bpt-payment-notice {
   padding: 1rem 1.15rem;
   border: 1px solid #d9d6ff;
@@ -135,6 +128,10 @@ button.bpt-payment-choice {
   margin: 0;
   max-width: 65ch;
 }
+.bpt-payment-notice .bpt-checkout-form,
+.bpt-payment-notice .bpt-checkout-form + .bpt-checkout-actions {
+  margin-top: 0.75rem;
+}
 .bpt-checkout {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
@@ -148,67 +145,8 @@ button.bpt-payment-choice {
 }
 .bpt-checkout-form {
   display: grid;
-  gap: 1.5rem;
-  min-width: 0;
-}
-.bpt-checkout-form > fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.bpt-checkout-form legend {
-  font-size: 1.15rem;
-  font-weight: 700;
-  margin-bottom: 0.85rem;
-  padding: 0;
-}
-.bpt-billing-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-}
-.bpt-checkout-field {
-  display: grid;
-  gap: 0.4rem;
-  align-content: start;
   min-width: 0;
-  font-weight: 600;
-}
-.bpt-checkout-field-wide {
-  grid-column: 1 / -1;
-}
-.bpt-checkout-field input,
-.bpt-checkout-field select {
-  width: 100%;
-  min-height: 3rem;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius) * 0.5);
-  background: var(--gi-white);
-  color: var(--mat-ink);
-  font: inherit;
-  font-size: 1rem;
-  padding: 0.7rem 0.8rem;
-}
-.bpt-checkout-field input::placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-.bpt-checkout-field input:focus-visible,
-.bpt-checkout-field select:focus-visible {
-  outline: 3px solid var(--bpt-purple);
-  outline-offset: 3px;
-}
-.bpt-checkout-field input:disabled {
-  background: var(--canvas, #f2f1ed);
-  color: var(--muted);
-  opacity: 1;
-  cursor: not-allowed;
-}
-.bpt-card-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
 }
 .bpt-checkout-help {
   color: var(--muted);
@@ -326,7 +264,6 @@ button.bpt-payment-choice {
 }
 @media (max-width: 32rem) {
   .bpt-payment-method-grid,
-  .bpt-billing-fields,
   .bpt-checkout .bpt-bank-details {
     grid-template-columns: minmax(0, 1fr);
   }

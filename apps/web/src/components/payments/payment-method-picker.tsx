@@ -67,9 +67,7 @@ export function PaymentMethodPicker({
                     : method === "at_venue"
                       ? "Pay at reception before class"
                       : method === "card"
-                        ? availableOnlineMethods
-                          ? "Continue to secure payment"
-                          : "Card details and billing address"
+                        ? "Continue to secure payment"
                         : "Pay with your digital wallet"}
                 </small>
                 {method === "wallet" ? (
